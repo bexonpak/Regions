@@ -45,7 +45,10 @@ jobs:
           test -e /dev/kvm
           sudo chmod 666 /dev/kvm
           sdkmanager --install "platform-tools" "emulator" "platforms;android-30" "platforms;android-31" "build-tools;30.0.2" "system-images;android-31;google_apis;x86_64"
-          echo no | avdmanager create avd --force --name "$ANDROID_AVD" --package "system-images;android-31;google_apis;x86_64" --device "pixel_4"
+          mkdir -p "$RUNNER_TEMP/regions-avd" "$RUNNER_TEMP/regions-android-home"
+          echo "ANDROID_AVD_HOME=$RUNNER_TEMP/regions-avd" >> "$GITHUB_ENV"
+          echo "ANDROID_USER_HOME=$RUNNER_TEMP/regions-android-home" >> "$GITHUB_ENV"
+          printf '%s\n' "$ANDROID_HOME/platform-tools" "$ANDROID_HOME/emulator" "$ANDROID_HOME/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
           emulator -accel-check | tee artifacts/kvm.txt
       - name: Set up JDK 11 for Gradle
         uses: actions/setup-java@c5195efecf7bdfc987ee8bae7a71cb8b11521c00
@@ -64,8 +67,19 @@ jobs:
       - name: Start Android emulator and capture real UI
         shell: bash
         run: |
-          export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+          export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          # Create and launch the AVD in the same step with a shared explicit AVD directory.
+          mkdir -p "$ANDROID_AVD_HOME" "$ANDROID_USER_HOME"
+          JAVA_HOME="${JAVA_HOME_17_X64:-$JAVA_HOME}" avdmanager create avd --force --name "$ANDROID_AVD" --path "$ANDROID_AVD_HOME/$ANDROID_AVD.avd" --package "system-images;android-31;google_apis;x86_64" --device "pixel_4" <<< "no" 2>&1 | tee artifacts/avd-create.log
+          emulator -list-avds | tee artifacts/avds.txt
+          grep -Fx "$ANDROID_AVD" artifacts/avds.txt
           emulator -avd "$ANDROID_AVD" -port 5554 -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 2048 -cores 2 > artifacts/emulator.log 2>&1 &
+          EMULATOR_PID=$!
+          sleep 5
+          if ! kill -0 "$EMULATOR_PID" 2>/dev/null
+          then cat artifacts/emulator.log
+          exit 1
+          fi
           timeout 300 adb wait-for-device
           timeout 300 bash -c 'until test "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1
           do sleep 2
@@ -82,6 +96,7 @@ jobs:
         shell: bash
         run: |
           mkdir -p artifacts
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
           adb devices -l > artifacts/devices.txt || true
           adb logcat -d -t 2500 > artifacts/logcat.txt || true
       - name: Upload real screenshots and smoke test evidence
