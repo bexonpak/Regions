@@ -11,7 +11,6 @@ import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.SearchView
 import androidx.core.view.isVisible
-import androidx.lifecycle.lifecycleScope
 import androidx.viewpager2.widget.ViewPager2
 import com.google.android.material.tabs.TabLayoutMediator
 import io.github.bexonpak.regions.feature.license.LicenseActivity
@@ -21,10 +20,7 @@ import io.github.bexonpak.regions.databinding.ActivityMainBinding
 import io.github.bexonpak.regions.helper.collectOnLifecycle
 import io.github.bexonpak.regions.lib.Regions
 import io.github.bexonpak.regions.shizuku.GrantResult
-import io.github.bexonpak.regions.shizuku.ShizukuPermissionBackend
-import io.github.bexonpak.regions.shizuku.grantConfigurationPermission
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.launch
+import io.github.bexonpak.regions.shizuku.ShizukuGrantState
 import java.util.Locale
 
 class MainActivity : AppCompatActivity() {
@@ -35,11 +31,10 @@ class MainActivity : AppCompatActivity() {
     private lateinit var regionsCollectionAdapter: RegionsCollectionAdapter
     private lateinit var viewPager: ViewPager2
 
-    private val permissionRequiredDialog: PermissionRequiredDialog by lazy {
+    private val permissionDialogDelegate = lazy {
         PermissionRequiredDialog(this@MainActivity, ::grantWithShizuku)
     }
-
-    private var grantJob: Job? = null
+    private val permissionRequiredDialog by permissionDialogDelegate
 
     private val onSearchQueryTextListener: SearchView.OnQueryTextListener by lazy {
         object : SearchView.OnQueryTextListener {
@@ -101,23 +96,44 @@ class MainActivity : AppCompatActivity() {
         viewModel.checkPermission(this)
     }
 
+    override fun onDestroy() {
+        if (permissionDialogDelegate.isInitialized()) {
+            permissionRequiredDialog.dismiss()
+        }
+        super.onDestroy()
+    }
+
     private fun grantWithShizuku() {
-        if (Build.VERSION.SDK_INT < 24 || grantJob?.isActive == true) return
-        grantJob = lifecycleScope.launch {
-            permissionRequiredDialog.setGrantInProgress(true)
-            try {
-                val result = grantConfigurationPermission(ShizukuPermissionBackend(this@MainActivity))
-                viewModel.refreshPermission(this@MainActivity)
-                val message = when (result) {
+        if (Build.VERSION.SDK_INT >= 24) {
+            viewModel.grantWithShizuku(this)
+        }
+    }
+
+    private fun renderShizukuGrantState(state: ShizukuGrantState) {
+        when (state) {
+            ShizukuGrantState.Idle -> {
+                if (permissionDialogDelegate.isInitialized()) {
+                    permissionRequiredDialog.setGrantInProgress(false)
+                }
+            }
+            ShizukuGrantState.InProgress -> {
+                permissionRequiredDialog.show()
+                permissionRequiredDialog.setGrantInProgress(true)
+            }
+            is ShizukuGrantState.Completed -> {
+                if (!viewModel.consumeShizukuGrantResult(state)) return
+                viewModel.refreshPermission(this)
+                val message = when (state.result) {
                     GrantResult.GRANTED -> R.string.shizukuGrantSuccess
                     GrantResult.UNAVAILABLE -> R.string.shizukuUnavailable
                     GrantResult.DENIED -> R.string.shizukuDenied
                     GrantResult.FAILED -> R.string.shizukuGrantFailed
                 }
-                Toast.makeText(this@MainActivity, message, Toast.LENGTH_LONG).show()
-                if (result == GrantResult.GRANTED) permissionRequiredDialog.dismiss()
-            } finally {
-                permissionRequiredDialog.setGrantInProgress(false)
+                Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+                if (permissionDialogDelegate.isInitialized()) {
+                    permissionRequiredDialog.setGrantInProgress(false)
+                    if (state.result == GrantResult.GRANTED) permissionRequiredDialog.dismiss()
+                }
             }
         }
     }
@@ -158,6 +174,7 @@ class MainActivity : AppCompatActivity() {
     private fun setupFlows() {
         collectOnLifecycle(viewModel.viewStateFlow) { renderState(it) }
         collectOnLifecycle(viewModel.viewEventFlow) { onEvent(it) }
+        collectOnLifecycle(viewModel.shizukuGrantState) { renderShizukuGrantState(it) }
     }
 
     private fun onEvent(event: RegionsViewEvent) {
@@ -165,7 +182,7 @@ class MainActivity : AppCompatActivity() {
             is RegionsViewEvent.ShowPermissionRequiredDialog -> {
                 if (event.show) {
                     permissionRequiredDialog.show()
-                    permissionRequiredDialog.setGrantInProgress(grantJob?.isActive == true)
+                    permissionRequiredDialog.setGrantInProgress(viewModel.shizukuGrantState.value == ShizukuGrantState.InProgress)
                 } else {
                     permissionRequiredDialog.dismiss()
                 }
@@ -180,7 +197,9 @@ class MainActivity : AppCompatActivity() {
 
     private fun updateStateSectionPermissionBarView(permissionGranted: Boolean) {
         binding.permissionBarView.isVisible = !permissionGranted
-        if (permissionGranted) permissionRequiredDialog.dismiss()
+        if (permissionGranted && permissionDialogDelegate.isInitialized()) {
+            permissionRequiredDialog.dismiss()
+        }
     }
 
     override fun onCreateOptionsMenu(menu: Menu?): Boolean {
