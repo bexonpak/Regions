@@ -1,0 +1,94 @@
+name: Regions Android screenshots
+
+on:
+  push:
+    branches:
+      - test/regions-pr4-screenshots
+
+permissions:
+  contents: read
+
+jobs:
+  capture:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      BEFORE_SHA: 3af11e609e035ecd7db0210dea1a2d0bfe9ca570
+      AFTER_SHA: f654235b43390b1374fc272daa5f6429b9030991
+      SHIZUKU_APK_URL: https://github.com/RikkaApps/Shizuku/releases/download/v13.6.0/shizuku-v13.6.0.r1086.2650830c-release.apk
+      ANDROID_AVD: regions-ci
+      ANDROID_SERIAL: emulator-5554
+    steps:
+      - name: Check out screenshot harness
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          path: harness
+          persist-credentials: false
+      - name: Check out before version
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ env.BEFORE_SHA }}
+          path: before-src
+          persist-credentials: false
+      - name: Check out after version
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ env.AFTER_SHA }}
+          path: after-src
+          persist-credentials: false
+      - name: Prepare Android SDK and emulator
+        shell: bash
+        run: |
+          mkdir -p artifacts
+          export JAVA_HOME="${JAVA_HOME_17_X64:-$JAVA_HOME}"
+          export PATH="$JAVA_HOME/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          test -e /dev/kvm
+          sudo chmod 666 /dev/kvm
+          sdkmanager --install "platform-tools" "emulator" "platforms;android-30" "platforms;android-31" "build-tools;30.0.2" "system-images;android-31;google_apis;x86_64"
+          echo no | avdmanager create avd --force --name "$ANDROID_AVD" --package "system-images;android-31;google_apis;x86_64" --device "pixel_4"
+          emulator -accel-check | tee artifacts/kvm.txt
+      - name: Set up JDK 11 for Gradle
+        uses: actions/setup-java@c5195efecf7bdfc987ee8bae7a71cb8b11521c00
+        with:
+          distribution: temurin
+          java-version: '11'
+      - name: Build both exact revisions
+        shell: bash
+        run: |
+          git -C before-src rev-parse HEAD | tee artifacts/before-commit.txt
+          git -C after-src rev-parse HEAD | tee artifacts/after-commit.txt
+          test "$(cat artifacts/before-commit.txt)" = "$BEFORE_SHA"
+          test "$(cat artifacts/after-commit.txt)" = "$AFTER_SHA"
+          (cd before-src && chmod +x gradlew && ./gradlew :app:assembleDebug --no-daemon --console=plain) 2>&1 | tee artifacts/before-build.log
+          (cd after-src && chmod +x gradlew && ./gradlew :app:assembleDebug :app:testDebugUnitTest --no-daemon --console=plain) 2>&1 | tee artifacts/after-build.log
+      - name: Start Android emulator and capture real UI
+        shell: bash
+        run: |
+          export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+          emulator -avd "$ANDROID_AVD" -port 5554 -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 2048 -cores 2 > artifacts/emulator.log 2>&1 &
+          timeout 300 adb wait-for-device
+          timeout 300 bash -c 'until test "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1
+          do sleep 2
+          done'
+          adb shell input keyevent 82
+          adb shell settings put global window_animation_scale 0
+          adb shell settings put global transition_animation_scale 0
+          adb shell settings put global animator_duration_scale 0
+          adb shell wm size 1080x1920
+          adb shell wm density 420
+          python harness/.github/scripts/regions-screenshot.py
+      - name: Collect emulator diagnostics
+        if: always()
+        shell: bash
+        run: |
+          mkdir -p artifacts
+          adb devices -l > artifacts/devices.txt || true
+          adb logcat -d -t 2500 > artifacts/logcat.txt || true
+      - name: Upload real screenshots and smoke test evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: regions-pr4-screenshots
+          path: artifacts/
+          retention-days: 7
+          if-no-files-found: error
