@@ -93,6 +93,10 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-rx2:$coroutinesVersion")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:$coroutinesVersion")
 
+    // Optional Shizuku support on Android 7.0+ (see the guarded provider in the manifest).
+    implementation("dev.rikka.shizuku:api:13.1.5")
+    implementation("dev.rikka.shizuku:provider:13.1.5")
+
     implementation(project(mapOf("path" to ":lib")))
 
     testImplementation("junit:junit:4.13.2")

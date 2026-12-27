@@ -19,6 +19,13 @@ A tool to modify the Android system language.
 
 How to use
 --------
+On Android 7.0 (API 24) or later, install and start [Shizuku](https://shizuku.rikka.app/).
+Open the permission instructions in Regions, select **Grant with Shizuku**, and
+approve the Shizuku authorization request. Regions grants only its own
+`CHANGE_CONFIGURATION` permission. If Shizuku is unavailable or authorization
+fails, use the original manual ADB instructions. The manual path remains
+available on Android 5.0–6.0 (API 21–23).
+
 Look here [https://note.bexonbai.com/android-custom-ui-lacks-language-in-settings-1762da](https://note.bexonbai.com/android-custom-ui-lacks-language-in-settings-1762da)
 
 License

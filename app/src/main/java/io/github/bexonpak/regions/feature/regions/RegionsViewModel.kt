@@ -20,25 +20,29 @@ import io.github.bexonpak.regions.feature.base.BaseViewModel
 import io.github.bexonpak.regions.helper.SharedPreferenceHelpers
 import java.util.Locale
 import kotlin.random.Random
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 class RegionsViewModel : BaseViewModel<RegionsViewState, RegionsViewEvent>(RegionsViewState()) {
+    private var permissionJob: Job? = null
+
+    fun refreshPermission(context: Context) {
+        val granted = ContextCompat.checkSelfPermission(
+            context, Manifest.permission.CHANGE_CONFIGURATION
+        ) == PackageManager.PERMISSION_GRANTED
+        updateViewState { it.copy(permissionGranted = granted) }
+    }
+
     fun checkPermission(context: Context) {
-        viewModelScope.launch {
-            while (!viewStateFlow.value.permissionGranted) {
-                if (ContextCompat.checkSelfPermission(
-                        context,
-                        Manifest.permission.CHANGE_CONFIGURATION
-                    ) == PackageManager.PERMISSION_GRANTED
-                ) {
-                    updateViewState {
-                        it.copy(
-                            permissionGranted = true
-                        )
-                    }
-                }
+        val appContext = context.applicationContext
+        refreshPermission(appContext)
+        if (viewStateFlow.value.permissionGranted || permissionJob?.isActive == true) return
+        permissionJob = viewModelScope.launch {
+            while (isActive && !viewStateFlow.value.permissionGranted) {
                 delay(DETECTING_PERMISSION_INTERVAL)
+                refreshPermission(appContext)
             }
         }
     }
