@@ -40,7 +40,7 @@ def dump():
     xml = adb("shell", "cat", "/sdcard/regions-ui.xml")
     return ET.fromstring(xml), xml
 
-def wait_for(pattern, *, timeout=45, fields=("text", "content-desc"), package=None):
+def wait_for(pattern, *, timeout=45, fields=("text", "content-desc"), package=None, resource_id=None):
     regex = re.compile(pattern, re.IGNORECASE)
     until = time.monotonic() + timeout
     last = ""
@@ -49,6 +49,8 @@ def wait_for(pattern, *, timeout=45, fields=("text", "content-desc"), package=No
             tree, last = dump()
             for node in tree.iter("node"):
                 if package and node.get("package") != package:
+                    continue
+                if resource_id and node.get("resource-id") != resource_id:
                     continue
                 if any(regex.search(node.get(field, "")) for field in fields):
                     return node
@@ -132,7 +134,7 @@ def select_locale(code):
     tap(search)
     wait_for(r"search_src_text$", fields=("resource-id",), package=PACKAGE)
     adb("shell", "input", "text", code)
-    option = wait_for(r"^" + re.escape(code) + r"$", package=PACKAGE)
+    option = wait_for(r"^" + re.escape(code) + r"$", fields=("text",), package=PACKAGE, resource_id=PACKAGE + ":id/code")
     # Verify the actual matching row and tap the locale code, not its favorite icon.
     assert option.get("resource-id") == PACKAGE + ":id/code", "Unexpected locale row"
     capture("select-" + code)
