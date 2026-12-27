@@ -45,25 +45,15 @@ class RegionsViewModel : BaseViewModel<RegionsViewState, RegionsViewEvent>(Regio
 
     fun getLocaleList(query: String, context: Context) {
         viewModelScope.launch {
-            if (query.isEmpty()) {
-                getFavorites(context)
-            } else {
-                val locales = Locale.getAvailableLocales()
-                val filter = locales.filter {
-                    (it.displayName.contains(query) || it.toString().contains(query))
-                }
-                val favorites = SharedPreferenceHelpers.getFavorites(context)
-                val favoritesFilter = locales.filter {
-                    favorites.contains(it.toString())
-                }
-                updateViewState {
-                    it.copy(
-                        locales = filter.toTypedArray(),
-                        favorites = favoritesFilter.toTypedArray(),
-                        searchText = query
-                    )
-                }
-            }
+            refreshLocaleLists(context, query)
+        }
+    }
+
+    private fun refreshLocaleLists(context: Context, query: String? = null) {
+        val locales = Locale.getAvailableLocales()
+        val favorites = SharedPreferenceHelpers.getFavorites(context).toSet()
+        updateViewState { state ->
+            state.withLocaleLists(locales, favorites, query ?: state.searchText)
         }
     }
 
@@ -75,28 +65,14 @@ class RegionsViewModel : BaseViewModel<RegionsViewState, RegionsViewEvent>(Regio
 
     fun getFavorites(context: Context) {
         viewModelScope.launch {
-            val locales = Locale.getAvailableLocales()
-            val favorites = SharedPreferenceHelpers.getFavorites(context)
-            val filter = locales.filter {
-                favorites.contains(it.toString())
-            }
-            updateViewState {
-                it.copy(
-                    favorites = filter.toTypedArray(),
-                    locales = locales
-                )
-            }
+            refreshLocaleLists(context)
         }
     }
 
     fun removeFavorite(context: Context, locale: Locale) {
         viewModelScope.launch {
             SharedPreferenceHelpers.removeFavorite(context, locale)
-            if (viewStateFlow.value.searchText.isEmpty()) {
-                getFavorites(context)
-            } else {
-                getLocaleList(viewStateFlow.value.searchText, context)
-            }
+            refreshLocaleLists(context)
             removeShortcuts(context, locale)
         }
     }
@@ -104,11 +80,7 @@ class RegionsViewModel : BaseViewModel<RegionsViewState, RegionsViewEvent>(Regio
     fun addFavorite(context: Context, locale: Locale) {
         viewModelScope.launch {
             SharedPreferenceHelpers.addFavorite(context, locale)
-            if (viewStateFlow.value.searchText.isEmpty()) {
-                getFavorites(context)
-            } else {
-                getLocaleList(viewStateFlow.value.searchText, context)
-            }
+            refreshLocaleLists(context)
             addShortcut(context, locale)
         }
     }
