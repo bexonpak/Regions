@@ -20,6 +20,8 @@ result = {
     "after_screenshot": False,
     "authorization_prompt": False,
     "configuration_permission_granted": False,
+    "system_language_changed": False,
+    "system_language_restored": False,
 }
 result_path = ARTIFACTS / "result.json"
 
@@ -109,6 +111,39 @@ def start_shizuku():
     adb("shell", "monkey", "-p", MANAGER, "-c", "android.intent.category.LAUNCHER", "1")
     capture("shizuku-manager")
 
+def system_configuration():
+    return adb("shell", "am", "get-config")
+
+
+def wait_for_system_language(qualifier, *, timeout=35):
+    until = time.monotonic() + timeout
+    latest = ""
+    while time.monotonic() < until:
+        latest = system_configuration()
+        if re.search(r"(?:^|[-\s])" + re.escape(qualifier) + r"(?:-|,|\s|$)", latest.splitlines()[0]):
+            return latest
+        time.sleep(1)
+    raise RuntimeError("System configuration did not switch to " + qualifier + ": " + latest[:250])
+
+
+def select_locale(code):
+    launch()
+    search = wait_for(r"^" + re.escape(PACKAGE + ":id/search") + r"$", fields=("resource-id",), package=PACKAGE)
+    tap(search)
+    wait_for(r"search_src_text$", fields=("resource-id",), package=PACKAGE)
+    adb("shell", "input", "text", code)
+    option = wait_for(r"^" + re.escape(code) + r"$", package=PACKAGE)
+    # Verify the actual matching row and tap the locale code, not its favorite icon.
+    assert option.get("resource-id") == PACKAGE + ":id/code", "Unexpected locale row"
+    capture("select-" + code)
+    tap(option)
+
+
+def capture_settings(name, expected_text):
+    adb("shell", "am", "start", "-W", "-a", "android.settings.SETTINGS")
+    wait_for(expected_text, package="com.android.settings", timeout=30)
+    capture(name)
+
 try:
     update()
     install_regions("before-src")
@@ -150,6 +185,21 @@ try:
     time.sleep(2)
     capture("grant-success")
     print("Verified Shizuku authorization and actual configuration permission")
+    original = wait_for_system_language("en-rUS")
+    (ARTIFACTS / "system-config-before.txt").write_text(original)
+    update(system_config_before=original.splitlines()[0])
+    capture_settings("settings-before-language-switch", r"^Settings$|Network & internet")
+    select_locale("fr_FR")
+    changed = wait_for_system_language("fr-rFR")
+    (ARTIFACTS / "system-config-french.txt").write_text(changed)
+    update(system_language_changed=True, system_config_french=changed.splitlines()[0])
+    capture_settings("settings-french", r"Paramètres|Réseau et Internet")
+    select_locale("en_US")
+    restored = wait_for_system_language("en-rUS")
+    (ARTIFACTS / "system-config-restored.txt").write_text(restored)
+    update(system_language_restored=True, system_config_restored=restored.splitlines()[0])
+    capture_settings("settings-restored", r"^Settings$|Network & internet")
+    print("Verified real system-wide language change to French and restoration to English through Regions UI")
 except Exception as exc:
     update(error=str(exc))
     try:
