@@ -142,8 +142,44 @@ try:
     assert re.fullmatch(r"[0-9]{6}",code)
     stage="notification-pairing"
     adb("shell","cmd","statusbar","expand-notifications")
-    reply=wait("^Enter pairing code$",timeout=35)
-    shot("notification-pairing")
+    # Check only this app's notification and NSD state. Avoid saving any
+    # active PIN or complete notification dump from the OS.
+    def pairing_diagnostics():
+        def safe(s):
+            return re.sub(r"(?<![0-9])[0-9]{6}(?![0-9])", "[redacted]", s)
+        diagnostics={}
+        for key, args, pattern in [
+            ("nsd", ("shell","dumpsys","servicediscovery"), r"adb-tls|discover|resolv|register|client"),
+            ("adb", ("shell","logcat","-d","-s","NsdService:V","AdbDebuggingManager:V","AdbPairingThread:V","mdnsd:V","RegionsWiFiAdb:V"),r"adb-tls|discover|resolv|register|pairing|mdns|RegionsWiFiAdb"),
+            ("notification", ("shell","dumpsys","notification"),r"io.github.bexonpak.regions|Regions Wi-Fi ADB|Enter pairing code|Enable Wireless debugging|pairing code"),
+        ]:
+            try:
+                raw=adb(*args,timeout=12)
+                diagnostics[key]=[safe(line) for line in raw.splitlines() if re.search(pattern,line,re.I)][-100:]
+            except Exception as exc:
+                diagnostics[key]=[type(exc).__name__]
+        try:
+            diagnostics["ui"]=[safe(n.get("text","")+" "+n.get("content-desc",""))
+                for n in dump().iter("node")
+                if re.search(r"Regions|Wi-Fi ADB|pairing code|Developer options|Cancel|Expand",n.get("text","")+" "+n.get("content-desc",""),re.I)]
+        except Exception: pass
+        (A/"pairing-diagnostics.json").write_text(json.dumps(diagnostics,indent=2))
+    try:
+        reply=wait("^Enter pairing code$",timeout=15)
+    except RuntimeError:
+        # Expand a collapsed app notification using the UI control only.
+        try:
+            notif=wait("^Regions Wi-Fi ADB$",timeout=4)
+            a,b,c,d=map(int,re.findall(r"\d+",notif.get("bounds","")))
+            x=(a+c)//2; y=(b+d)//2
+            adb("shell","input","swipe",str(x),str(y),str(x),str(min(y+400,1720)),"400")
+        except RuntimeError: pass
+        try:
+            reply=wait("^Enter pairing code$",timeout=20)
+        except RuntimeError:
+            pairing_diagnostics()
+            raise
+    # Capture only after the real pairing code is no longer visible.
     tap(reply)
     wait("6-digit pairing code",timeout=10)
     adb("shell","input","text",code)
@@ -191,6 +227,7 @@ except Exception as exc:
             (A/"failure-ui.xml").write_text(ET.tostring(dump(),encoding="unicode"))
         except Exception: pass
     raise
+
 
 
 
