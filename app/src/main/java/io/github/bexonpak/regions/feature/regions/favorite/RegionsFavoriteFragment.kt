@@ -1,8 +1,6 @@
 package io.github.bexonpak.regions.feature.regions.favorite
 
-import android.annotation.SuppressLint
 import android.os.Bundle
-import android.util.Log
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -28,14 +26,7 @@ class RegionsFavoriteFragment : Fragment() {
         LocaleListAdapter(
             LayoutInflater.from(requireContext()),
             lifecycleScope,
-            { locale, favorite ->
-                Log.d(TAG, "favorite: $favorite")
-                if (favorite) {
-                    activityViewModel.removeFavorite(requireContext(), locale)
-                } else {
-                    activityViewModel.addFavorite(requireContext(), locale)
-                }
-            }
+            { locale -> activityViewModel.toggleFavorite(requireContext(), locale) }
         ) { locale ->
             if (activityViewModel.viewStateFlow.value.permissionGranted) {
                 Regions.setLocale(locale)
@@ -73,11 +64,8 @@ class RegionsFavoriteFragment : Fragment() {
         updateStateSectionList(state.favorites)
     }
 
-    @SuppressLint("NotifyDataSetChanged")
     private fun updateStateSectionList(favorites: Array<Locale>) {
-        adapter.localeList = favorites
-        adapter.favoriteList = favorites
-        adapter.notifyDataSetChanged()
+        adapter.submitLists(favorites, favorites)
     }
 
     private fun initSections() {
