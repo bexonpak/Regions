@@ -8,6 +8,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: regions-wifi-adb-15-test
+  cancel-in-progress: true
+
 jobs:
   test:
     runs-on: ubuntu-24.04
@@ -88,8 +92,10 @@ jobs:
         shell: bash
         run: |
           mkdir -p artifacts
-          adb devices -l > artifacts/devices.txt || true
-          adb logcat -d -t 4000 | grep -E 'AndroidRuntime|Regions|WirelessAdb|PairingConnectionCtx|AdbConnection' | sed -E 's/\b[0-9]{6}\b/[redacted]/g' > artifacts/logcat.txt || true
+          timeout 10 adb devices -l > artifacts/devices.txt || true
+          if timeout 8 adb get-state 2>/dev/null | grep -qx device; then
+            timeout 15 adb logcat -d -t 4000 | grep -E 'AndroidRuntime|Regions|WirelessAdb|PairingConnectionCtx|AdbConnection' | sed -E 's/\b[0-9]{6}\b/[redacted]/g' > artifacts/logcat.txt || true
+          fi
       - name: Preserve real screenshots and test evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
