@@ -1,6 +1,5 @@
 package io.github.bexonpak.regions.feature.regions.all
 
-import android.annotation.SuppressLint
 import android.os.Bundle
 import android.util.Log
 import android.view.LayoutInflater
@@ -61,11 +60,8 @@ class RegionsAllFragment : Fragment() {
         updateStateSectionList(state.locales, state.favorites)
     }
 
-    @SuppressLint("NotifyDataSetChanged")
     private fun updateStateSectionList(locales: Array<Locale>, favorites: Array<Locale>) {
-        adapter.localeList = locales
-        adapter.favoriteList = favorites
-        adapter.notifyDataSetChanged()
+        adapter.submitLists(locales, favorites)
     }
 
     private fun initSections() {

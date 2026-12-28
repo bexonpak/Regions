@@ -7,6 +7,7 @@ import android.view.ViewGroup
 import androidx.appcompat.content.res.AppCompatResources
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.LifecycleCoroutineScope
+import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.RecyclerView
 import io.github.bexonpak.regions.R
 import io.github.bexonpak.regions.databinding.ItemLocaleBinding
@@ -20,8 +21,32 @@ class LocaleListAdapter(
     private val onLocaleSelected: (locale: Locale) -> Unit,
 ) : RecyclerView.Adapter<RecyclerView.ViewHolder>()  {
 
-    var localeList: Array<Locale> = emptyArray()
-    var favoriteList: Array<Locale> = emptyArray()
+    private var localeList: Array<Locale> = emptyArray()
+    private var favoriteSet: Set<Locale> = emptySet()
+
+    fun submitLists(locales: Array<Locale>, favorites: Array<Locale>) {
+        val previousLocales = localeList
+        val previousFavorites = favoriteSet
+        val nextFavorites = favorites.toSet()
+        if (previousLocales.contentEquals(locales) && previousFavorites == nextFavorites) return
+
+        // Keep existing row views attached during star changes so rapid taps are not lost.
+        val diff = DiffUtil.calculateDiff(object : DiffUtil.Callback() {
+            override fun getOldListSize(): Int = previousLocales.size
+            override fun getNewListSize(): Int = locales.size
+            override fun areItemsTheSame(oldItemPosition: Int, newItemPosition: Int): Boolean =
+                previousLocales[oldItemPosition] == locales[newItemPosition]
+
+            override fun areContentsTheSame(oldItemPosition: Int, newItemPosition: Int): Boolean =
+                (previousLocales[oldItemPosition] in previousFavorites) ==
+                    (locales[newItemPosition] in nextFavorites)
+
+            override fun getChangePayload(oldItemPosition: Int, newItemPosition: Int): Any = Unit
+        })
+        localeList = locales
+        favoriteSet = nextFavorites
+        diff.dispatchUpdatesTo(this)
+    }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
         return LocaleViewHolder(
@@ -35,7 +60,7 @@ class LocaleListAdapter(
 
     override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
         if (holder is LocaleViewHolder) {
-            val isFavorite = favoriteList.contains(localeList[position])
+            val isFavorite = localeList[position] in favoriteSet
             holder.bind(localeList[position], isFavorite, onFavorite)
         }
     }
