@@ -18,7 +18,7 @@ jobs:
     timeout-minutes: 40
     env:
       BEFORE_SHA: 8032f891575f13e54d8cfad3ffc83df153b070a4
-      AFTER_SHA: 3951c8f3b73fabc228934f36a1ac14d291eb082b
+      AFTER_SHA: 05d9aebe99f0fa9fdeeb39364f806a5b271a1f65
       ANDROID_AVD: regions-zh-cn-ci
       ANDROID_SERIAL: emulator-5554
     steps:
@@ -66,7 +66,7 @@ jobs:
           test "$(git -C after-src rev-parse HEAD)" = "$AFTER_SHA"
           (cd before-src && chmod +x gradlew && ./gradlew :app:assembleDebug --no-daemon --console=plain) 2>&1 | tee artifacts/before-build.log
           mkdir -p after-src/app/src/androidTest/java/io/github/bexonpak/regions
-          cp harness/.github/scripts/ChineseSearchTest.kt after-src/app/src/androidTest/java/io/github/bexonpak/regions/
+          cp harness/.github/scripts/{ChineseSearchTest,PermissionDialogTest}.kt after-src/app/src/androidTest/java/io/github/bexonpak/regions/
           (cd after-src && chmod +x gradlew && ./gradlew :app:assembleDebug :app:assembleRelease :app:assembleDebugAndroidTest :app:testDebugUnitTest --no-daemon --console=plain --stacktrace) 2>&1 | tee artifacts/after-build.log
           cp -r after-src/app/build/test-results/testDebugUnitTest artifacts/unit-tests
       - name: Run the real Android UI and capture screenshots

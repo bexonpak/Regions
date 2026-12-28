@@ -79,6 +79,24 @@ try:
     shot("before-main")
     tap(node_id("tips"));exact("Permission required");has_text("Grant with Shizuku")
     shot("before-permission")
+    tap(node_id("dismissButton"))
+    overflow=wait(lambda ns:next((n for n in ns if "更多选项" in n.get("content-desc","") or "More options" in n.get("content-desc","")),None),"before overflow menu")
+    tap(overflow)
+    exact("Check for updates");exact("Open Source License")
+    shot("before-menu")
+    adb("shell","input","keyevent","4")
+    tap(node_id("tips"));tap(node_id("wifiAdbButton"))
+    deadline=time.monotonic()+25
+    while time.monotonic()<deadline:
+        notification=adb("shell","dumpsys","notification","--noredact")
+        if "Regions Wi-Fi ADB" in notification and "Wireless debugging" in notification:break
+        time.sleep(.5)
+    assert "Regions Wi-Fi ADB" in notification
+    adb("shell","cmd","statusbar","expand-notifications")
+    has_text("Regions Wi-Fi ADB")
+    shot("before-wifi-notification")
+    adb("shell","cmd","statusbar","collapse")
+    adb("shell","am","force-stop",P)
     stage="after"
     install("after-src")
     exact("全部");exact("收藏");exact("需要授权")
@@ -100,6 +118,24 @@ try:
     shot_data=subprocess.check_output(["adb","exec-out","run-as",P,"cat","files/zh-search.png"],timeout=25)
     assert shot_data.startswith(b"\x89PNG\r\n\x1a\n")
     (A/"after-search.png").write_bytes(shot_data)
+    # Test actual text extent at default and enlarged font sizes.
+    for scale, large, names in [
+        ("1.0", "false", ["permission-full.png"]),
+        ("1.5", "true", ["permission-large-top.png", "permission-large-bottom.png"])
+    ]:
+        adb("shell","settings","put","system","font_scale",scale)
+        adb("shell","am","force-stop",P)
+        time.sleep(2)
+        plogs=adb("shell","am","instrument","-w","-r","-e","class","io.github.bexonpak.regions.PermissionDialogTest","-e","largeFont",large,P+".test/androidx.test.runner.AndroidJUnitRunner",timeout=150)
+        (A/("permission-"+scale+".log")).write_text(plogs)
+        print(plogs,flush=True)
+        assert "OK (1 test)" in plogs
+        for name in names:
+            raw=subprocess.check_output(["adb","exec-out","run-as",P,"cat","files/"+name],timeout=25)
+            assert raw.startswith(b"\x89PNG\r\n\x1a\n")
+            (A/name).write_bytes(raw)
+    adb("shell","settings","put","system","font_scale","1.0")
+    time.sleep(2)
     launch()
     # Menu text: the overflow affordance is translated by AndroidX.
     overflow=wait(lambda ns:next((n for n in ns if "更多选项" in n.get("content-desc","") or "More options" in n.get("content-desc","")),None),"overflow menu")
@@ -124,7 +160,7 @@ try:
     set_locale("en","US")
     exact("All");exact("Favorite");exact("Permission required")
     shot("after-english-fallback")
-    save(system_zh_cn=True,chinese_main=True,chinese_permission=True,chinese_search=True,chinese_menu=True,chinese_notification=True,english_fallback=True)
+    save(system_zh_cn=True,chinese_main=True,chinese_permission=True,chinese_search=True,chinese_menu=True,chinese_notification=True,english_fallback=True,permission_default_fits=True,permission_large_scroll=True)
     print(json.dumps(RESULT,ensure_ascii=False),flush=True)
 except Exception as exc:
     save(failed=True,stage=stage,error=str(exc))
