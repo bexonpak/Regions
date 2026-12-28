@@ -1,0 +1,13 @@
+{
+  "before_sha": "4c62cc88a49c35eb5a688f1939be974629af11ff",
+  "after_sha": "b9beb3f4b9d37f7b55510ec5f85f6fb345b38adc",
+  "before_menu": true,
+  "live_result": "You\u2019re up to date",
+  "fixture_current": true,
+  "fixture_update": true,
+  "rotation_ok": true,
+  "fixture_error": true,
+  "fixture_no_release": true,
+  "automatic_check": true,
+  "daily_throttle": true
+}
