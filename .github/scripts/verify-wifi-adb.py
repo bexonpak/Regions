@@ -199,9 +199,25 @@ try:
         save(success_notification_visible=True)
     except RuntimeError:
         save(success_notification_visible=False)
-    adb("shell","cmd","statusbar","collapse")
-    adb("shell","am","start","-W","-n",ACT)
-    wait("^Regions$")
+    # Return via the actual result notification, which clears the Settings
+    # activity. A plain am start can reuse the task with Settings still on top.
+    try:
+        tap(wait("Permission granted",timeout=5))
+    except RuntimeError:
+        adb("shell","cmd","statusbar","collapse")
+    def reopen_regions():
+        adb("shell","cmd","statusbar","collapse")
+        adb("shell","am","start","-W","-f","0x14000000","-n",ACT)
+        try:
+            wait("^Regions$",timeout=10)
+        except RuntimeError:
+            # A user relaunch is safe here. Revalidate persisted permission
+            # before checking language change; no shell grants are performed.
+            adb("shell","am","force-stop",P)
+            adb("shell","am","start","-W","-n",ACT)
+            wait("^Regions$",timeout=15)
+        assert permission(), "Configuration permission was not retained"
+    reopen_regions()
     time.sleep(2)
     assert not any(n.get("text","")=="Permission required" for n in dump().iter("node")), "Permission banner still visible after actual grant"
     shot("after-grant")
@@ -217,7 +233,7 @@ try:
     assert lang().startswith("fr"),"System locale did not change to French"
     shot("actual-french-system-language")
     # Return to original locale using the app if possible.
-    adb("shell","am","start","-W","-n",ACT)
+    reopen_regions()
     try:
         tap(wait("^Search$|^Rechercher$",fields=("content-desc","text"),timeout=8))
         adb("shell","input","text","en_US")
@@ -238,6 +254,7 @@ except Exception as exc:
             (A/"failure-ui.xml").write_text(ET.tostring(dump(),encoding="unicode"))
         except Exception: pass
     raise
+
 
 
 
