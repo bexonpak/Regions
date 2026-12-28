@@ -55,11 +55,22 @@ def install(folder, launch_app=True):
     adb("install",folder+"/app/build/outputs/apk/debug/app-debug.apk")
     if launch_app: launch()
 def overflow():
-    tap(wait_for(r"^More options$",fields=("content-desc",)))
-    wait_for(r"Open Source License")
+    # Confirm the overflow is actually displayed before attempting a menu item.
+    for attempt in range(3):
+        _, xml = dump()
+        if "Open Source License" in xml:
+            return
+        tap(wait_for(r"^More options$", fields=("content-desc",)))
+        try:
+            wait_for(r"Open Source License", timeout=7, package=None)
+            return
+        except RuntimeError:
+            pass
+    adb("shell", "input", "keyevent", "82")
+    wait_for(r"Open Source License", timeout=10, package=None)
 def manual():
     overflow()
-    tap(wait_for(r"^Check for updates$"))
+    tap(wait_for(r"^Check for updates$", package=None))
 def fixture(body):
     cmd="mkdir -p files && printf %s "+shlex.quote(body)+" > files/update-test-response"
     adb("shell", "run-as "+PACKAGE+" sh -c "+shlex.quote(cmd))
@@ -81,7 +92,7 @@ try:
     update(before_menu=True)
     install("after-src")
     overflow()
-    wait_for("^Check for updates$")
+    wait_for("^Check for updates$", package=None)
     capture("after-menu")
     tap(wait_for("^Check for updates$"))
     live=wait_for("You.re up to date|Could not check for updates|No release found|Update available",timeout=70)
@@ -146,3 +157,4 @@ except Exception:
     try:capture("failure")
     except Exception:pass
     raise
+
