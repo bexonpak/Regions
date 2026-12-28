@@ -11,9 +11,14 @@ import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.SearchView
 import androidx.core.view.isVisible
+import androidx.lifecycle.Lifecycle
 import androidx.viewpager2.widget.ViewPager2
 import com.google.android.material.tabs.TabLayoutMediator
 import io.github.bexonpak.regions.feature.license.LicenseActivity
+import io.github.bexonpak.regions.feature.update.UpdateCheckState
+import io.github.bexonpak.regions.feature.update.UpdateCheckViewModel
+import io.github.bexonpak.regions.feature.update.UpdateResult
+import io.github.bexonpak.regions.feature.update.UpdateResultDialog
 import io.github.bexonpak.regions.R
 import io.github.bexonpak.regions.customui.PermissionRequiredDialog
 import io.github.bexonpak.regions.databinding.ActivityMainBinding
@@ -26,8 +31,10 @@ import java.util.Locale
 class MainActivity : AppCompatActivity() {
 
     private val viewModel: RegionsViewModel by viewModels()
+    private val updateViewModel: UpdateCheckViewModel by viewModels()
     private lateinit var binding: ActivityMainBinding
     private lateinit var searchView: SearchView
+    private var updateMenuItem: MenuItem? = null
     private lateinit var regionsCollectionAdapter: RegionsCollectionAdapter
     private lateinit var viewPager: ViewPager2
 
@@ -89,6 +96,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         viewModel.getFavorites(this)
+        if (intent.action != Intent.ACTION_VIEW) updateViewModel.check(manual = false)
     }
 
     override fun onResume() {
@@ -175,6 +183,20 @@ class MainActivity : AppCompatActivity() {
         collectOnLifecycle(viewModel.viewStateFlow) { renderState(it) }
         collectOnLifecycle(viewModel.viewEventFlow) { onEvent(it) }
         collectOnLifecycle(viewModel.shizukuGrantState) { renderShizukuGrantState(it) }
+        collectOnLifecycle(updateViewModel.state, Lifecycle.State.RESUMED) { renderUpdateCheckState(it) }
+    }
+
+    private fun renderUpdateCheckState(state: UpdateCheckState) {
+        updateMenuItem?.isEnabled = (state as? UpdateCheckState.Checking)?.manual != true
+        if (state is UpdateCheckState.Completed) {
+            if (state.manual || state.result is UpdateResult.Available) {
+                if (supportFragmentManager.isStateSaved) return
+                if (supportFragmentManager.findFragmentByTag(UpdateResultDialog.TAG) == null) {
+                    UpdateResultDialog.create(state.result).show(supportFragmentManager, UpdateResultDialog.TAG)
+                }
+            }
+            updateViewModel.consume(state)
+        }
     }
 
     private fun onEvent(event: RegionsViewEvent) {
@@ -207,6 +229,8 @@ class MainActivity : AppCompatActivity() {
             menuInflater.inflate(R.menu.options_menu, it)
             searchView = it.findItem(R.id.search).actionView as SearchView
             initSearchView()
+            updateMenuItem = it.findItem(R.id.check_for_updates)
+            updateMenuItem?.isEnabled = (updateViewModel.state.value as? UpdateCheckState.Checking)?.manual != true
         }
         return true
     }
@@ -215,6 +239,11 @@ class MainActivity : AppCompatActivity() {
         return when (item.itemId) {
             R.id.how_to_do -> {
                 viewModel.showPermissionRequiredDialog(true)
+                true
+            }
+            R.id.check_for_updates -> {
+                Toast.makeText(this, R.string.checkingForUpdates, Toast.LENGTH_SHORT).show()
+                updateViewModel.check(manual = true)
                 true
             }
             R.id.license -> {
