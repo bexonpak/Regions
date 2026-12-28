@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Regions is the product name. Original third-party license texts remain in values/strings.xml. -->
+    <string name="permissionRequired">需要授权</string>
+    <string name="dismiss">关闭</string>
+    <string name="howToDo">如何授权</string>
+    <string name="permissionRequiredDescription">1. 在电脑（PC/Mac）上安装 <a href="https://developer.android.com/tools/releases/platform-tools">adb</a>。\n\n2. 在终端运行 <b>adb shell pm grant io.github.bexonpak.regions android.permission.CHANGE_CONFIGURATION</b> 以授予权限。\n\n更多信息请参阅<a href="https://blog.bexonbai.com/archives/201">博客</a>。</string>
+    <string name="shizukuInstructions">或者，安装并启动 Shizuku 12 或更高版本，然后点击「通过 Shizuku 授权」并允许授权请求。</string>
+    <string name="grantWithShizuku">通过 Shizuku 授权</string>
+    <string name="shizukuGrantSuccess">授权成功，现在可以更改系统语言。</string>
+    <string name="shizukuUnavailable">Shizuku 未运行或版本过低。请启动 Shizuku 12 或更高版本，或使用 ADB 授权。</string>
+    <string name="shizukuDenied">未获得 Shizuku 授权。请在 Shizuku 中允许 Regions，或使用 ADB 授权。</string>
+    <string name="shizukuGrantFailed">无法通过 Shizuku 授权。请检查 Shizuku 是否正在运行且已授权，或使用 ADB 授权。</string>
+    <string name="favorite">收藏</string>
+    <string name="title_activity_license">开源许可证</string>
+    <string name="search_title">搜索</string>
+    <string name="search_hint">输入语言或地区名称…</string>
+    <string name="about">关于</string>
+    <string name="all">全部</string>
+    <string name="license">开源许可证</string>
+    <string name="checkForUpdates">检查更新</string>
+    <string name="checkingForUpdates">正在检查更新…</string>
+    <string name="updateAvailable">发现新版本</string>
+    <string name="upToDate">已是最新版本</string>
+    <string name="updateVersions">当前版本：%1$s\n最新版本：%2$s</string>
+    <string name="viewRelease">查看新版</string>
+    <string name="later">稍后</string>
+    <string name="updateCheckFailed">无法检查更新</string>
+    <string name="updateCheckFailedDescription">请检查网络连接后重试。</string>
+    <string name="updateCheckNoRelease">未找到发布版本</string>
+    <string name="updateCheckNoReleaseDescription">Regions 暂无已发布的版本。</string>
+    <string name="updateNoBrowser">没有可用于打开发布页面的浏览器。</string>
+    <string name="grantWithWifiAdb">Wi-Fi ADB</string>
+    <string name="wifiAdbInstructions">在 Android 11 或更高版本中，点击 Wi-Fi ADB，在开发者选项中开启无线调试，然后选择「使用配对码配对设备」。保持配对对话框打开，并在 Regions 的通知中输入六位配对码。</string>
+    <string name="wifiAdbChannel">无线调试</string>
+    <string name="wifiAdbTitle">Regions Wi-Fi ADB</string>
+    <string name="wifiAdbSearching">请开启无线调试并选择「使用配对码配对设备」。</string>
+    <string name="wifiAdbPairingReady">请输入无线调试配对对话框中的六位配对码。</string>
+    <string name="wifiAdbEnterCode">输入配对码</string>
+    <string name="wifiAdbCodeHint">六位配对码</string>
+    <string name="wifiAdbInvalidCode">请输入六位数字后重试。</string>
+    <string name="wifiAdbPairing">正在与此设备配对…</string>
+    <string name="wifiAdbPairFailed">配对失败。请保持配对对话框打开，并使用新的配对码重试。</string>
+    <string name="wifiAdbConnecting">配对成功，正在查找此设备的连接服务…</string>
+    <string name="wifiAdbConnectNotFound">配对成功，但未找到此设备的无线 ADB 连接服务。请检查无线调试设置后重试。</string>
+    <string name="wifiAdbGranting">正在授予语言配置权限…</string>
+    <string name="wifiAdbSuccess">授权成功，现在可以关闭无线调试。</string>
+    <string name="wifiAdbFailure">无法通过 Wi-Fi ADB 授权。请检查无线调试设置后重试。</string>
+    <string name="wifiAdbExpired">Wi-Fi ADB 操作超时，请在 Regions 中重新开始。</string>
+    <string name="wifiAdbNotificationsDisabled">请允许 Regions 发送通知，以便输入配对码，然后重试。</string>
+    <string name="wifiAdbSettingsUnavailable">请手动打开开发者选项并开启无线调试。</string>
+    <string name="wifiAdbOpenSettings">开发者选项</string>
+    <string name="wifiAdbCancel">取消</string>
+    <string name="wifiAdbLicenseTitle">无线调试相关开源库</string>
+    <string name="wifiAdbLicense">LibADB Android（GPL-3.0-or-later 或 Apache-2.0）、SPAKE2-Java（LGPL-3.0）、Conscrypt（Apache-2.0）和 Bouncy Castle（MIT 风格许可证）。有关第三方许可证声明和源代码链接，请参阅项目仓库。</string>
+    <string name="openmoji_license">OpenMoji 是由德国施瓦本格明德设计大学（HfG Schwäbisch Gmünd）的 50 多名学生、2 位教授及外部贡献者共同开发的开源项目。</string>
+</resources>

@@ -171,6 +171,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun initSearchView() {
+        searchView.queryHint = getString(R.string.search_hint)
         searchView.setOnQueryTextListener(onSearchQueryTextListener)
     }
 
