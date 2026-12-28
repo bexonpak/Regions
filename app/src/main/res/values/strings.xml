@@ -3,8 +3,8 @@
     <string name="permissionRequired">Permission required</string>
     <string name="dismiss">Dismiss</string>
     <string name="howToDo">How to do</string>
-    <string name="permissionRequiredDescription">1. Install <a href="https://developer.android.com/tools/releases/platform-tools">adb</a> on PC/Mac.\n\n2. Run <b>adb shell pm grant io.github.bexonpak.regions android.permission.CHANGE_CONFIGURATION</b> in Terminal to grant permission.\n\nCheck out the <a href="https://blog.bexonbai.com/archives/201">Blog</a> for more info.</string>
-    <string name="shizukuInstructions">Alternatively, install and start Shizuku 12 or later, then tap Grant with Shizuku and approve the request.</string>
+    <string name="permissionRequiredDescription">Computer: Install <a href="https://developer.android.com/tools/releases/platform-tools">adb</a> and run in Terminal:\n<b>adb shell pm grant io.github.bexonpak.regions android.permission.CHANGE_CONFIGURATION</b>\nDetails: <a href="https://blog.bexonbai.com/archives/201">Blog</a>.</string>
+    <string name="shizukuInstructions">Shizuku: Install and start version 12 or later. Tap Grant with Shizuku and approve.</string>
     <string name="grantWithShizuku">Grant with Shizuku</string>
     <string name="shizukuGrantSuccess">Permission granted. You can now change the system language.</string>
     <string name="shizukuUnavailable">Shizuku is not running or is outdated. Start Shizuku 12 or later, or use the ADB instructions.</string>
@@ -39,7 +39,7 @@
     <string name="updateNoBrowser">No browser is available to open the release page.</string>
     <string name="shizuku_library_name" translatable="false">Shizuku API</string>
     <string name="grantWithWifiAdb">Wi-Fi ADB</string>
-    <string name="wifiAdbInstructions">On Android 11 or later, tap Wi-Fi ADB, enable Wireless debugging in Developer options, then select Pair device with pairing code. Keep that dialog open and enter the six-digit code in the Regions notification.</string>
+    <string name="wifiAdbInstructions">Android 11+: Tap Wi-Fi ADB. Enable Wireless debugging in Developer options and select Pair device with pairing code. Keep the dialog open and enter the six-digit code in the Regions notification.</string>
     <string name="wifiAdbChannel">Wireless debugging</string>
     <string name="wifiAdbTitle">Regions Wi-Fi ADB</string>
     <string name="wifiAdbSearching">Enable Wireless debugging and select Pair device with pairing code.</string>

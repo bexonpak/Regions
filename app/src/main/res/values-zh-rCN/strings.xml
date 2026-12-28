@@ -4,8 +4,8 @@
     <string name="permissionRequired">需要授权</string>
     <string name="dismiss">关闭</string>
     <string name="howToDo">如何授权</string>
-    <string name="permissionRequiredDescription">1. 在电脑（PC/Mac）上安装 <a href="https://developer.android.com/tools/releases/platform-tools">adb</a>。\n\n2. 在终端运行 <b>adb shell pm grant io.github.bexonpak.regions android.permission.CHANGE_CONFIGURATION</b> 以授予权限。\n\n更多信息请参阅<a href="https://blog.bexonbai.com/archives/201">博客</a>。</string>
-    <string name="shizukuInstructions">或者，安装并启动 Shizuku 12 或更高版本，然后点击「通过 Shizuku 授权」并允许授权请求。</string>
+    <string name="permissionRequiredDescription">电脑授权：安装 <a href="https://developer.android.com/tools/releases/platform-tools">adb</a>，在终端运行：\n<b>adb shell pm grant io.github.bexonpak.regions android.permission.CHANGE_CONFIGURATION</b>\n详情：<a href="https://blog.bexonbai.com/archives/201">博客</a>。</string>
+    <string name="shizukuInstructions">Shizuku：安装并启动 12 或更高版本，点击「通过 Shizuku 授权」并同意。</string>
     <string name="grantWithShizuku">通过 Shizuku 授权</string>
     <string name="shizukuGrantSuccess">授权成功，现在可以更改系统语言。</string>
     <string name="shizukuUnavailable">Shizuku 未运行或版本过低。请启动 Shizuku 12 或更高版本，或使用 ADB 授权。</string>
@@ -31,7 +31,7 @@
     <string name="updateCheckNoReleaseDescription">Regions 暂无已发布的版本。</string>
     <string name="updateNoBrowser">没有可用于打开发布页面的浏览器。</string>
     <string name="grantWithWifiAdb">Wi-Fi ADB</string>
-    <string name="wifiAdbInstructions">在 Android 11 或更高版本中，点击 Wi-Fi ADB，在开发者选项中开启无线调试，然后选择「使用配对码配对设备」。保持配对对话框打开，并在 Regions 的通知中输入六位配对码。</string>
+    <string name="wifiAdbInstructions">Android 11 或更高版本：点击 Wi-Fi ADB，在开发者选项中开启无线调试并选择「使用配对码配对设备」。保持对话框打开，在 Regions 通知中输入六位配对码。</string>
     <string name="wifiAdbChannel">无线调试</string>
     <string name="wifiAdbTitle">Regions Wi-Fi ADB</string>
     <string name="wifiAdbSearching">请开启无线调试并选择「使用配对码配对设备」。</string>
