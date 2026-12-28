@@ -10,8 +10,8 @@ android {
     defaultConfig {
         minSdk = 21
         targetSdk = 30
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.1.0"
         applicationId = "io.github.bexonpak.regions"
         buildConfigField(
             "String",
