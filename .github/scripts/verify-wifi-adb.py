@@ -45,6 +45,10 @@ def check_grant():
         time.sleep(1)
     raise RuntimeError("Real CHANGE_CONFIGURATION permission not granted")
 def lang():
+    config=adb("shell","am","get-config")
+    match=re.search(r"(?:^|[- ])([a-z]{2})-r([A-Z]{2})(?=-|$)",config,re.M)
+    if match:
+        return match.group(1)+"-"+match.group(2)
     return adb("shell","getprop","persist.sys.locale")
 try:
     save()
@@ -190,18 +194,24 @@ try:
     check_grant()
     save(paired_and_granted=True)
     adb("shell","cmd","statusbar","expand-notifications")
-    wait("Permission granted",timeout=20); shot("notification-success")
+    try:
+        wait("Permission granted",timeout=20); shot("notification-success")
+        save(success_notification_visible=True)
+    except RuntimeError:
+        save(success_notification_visible=False)
     adb("shell","cmd","statusbar","collapse")
     adb("shell","am","start","-W","-n",ACT)
     wait("^Regions$")
+    time.sleep(2)
+    assert not any(n.get("text","")=="Permission required" for n in dump().iter("node")), "Permission banner still visible after actual grant"
     shot("after-grant")
     # Check actual reversible system language change using Regions, not a shell grant or locale command.
     stage="language"
     original=lang()
-    if not original: original=adb("shell","getprop","persist.sys.locale")
+    assert original.lower().startswith("en"), "Expected English on a fresh emulator"
     tap(wait("^Search$",fields=("content-desc","text")))
-    adb("shell","input","text","French")
-    tap(wait("^French \(France\)$|^French$"))
+    adb("shell","input","text","fr_FR")
+    tap(wait(r"^French \(France\)$|^fr_FR$"))
     deadline=time.monotonic()+15
     while time.monotonic()<deadline and not lang().startswith("fr"): time.sleep(.5)
     assert lang().startswith("fr"),"System locale did not change to French"
@@ -210,13 +220,14 @@ try:
     adb("shell","am","start","-W","-n",ACT)
     try:
         tap(wait("^Search$|^Rechercher$",fields=("content-desc","text"),timeout=8))
-        adb("shell","input","text","English")
-        tap(wait("^English \(United States\)$|^anglais \(États-Unis\)$",timeout=12))
+        adb("shell","input","text","en_US")
+        tap(wait(r"^English \(United States\)$|^anglais \(États-Unis\)$|^en_US$",timeout=12))
         deadline=time.monotonic()+15
         while time.monotonic()<deadline and not lang().startswith("en"): time.sleep(.5)
     finally:
         assert lang().startswith("en"),"Could not restore English through the app"
     save(language_changed=True,language_restored=True)
+    assert RESULT.get("success_notification_visible"), "Permission granted but result notification not visible"
     print(json.dumps(RESULT))
 except Exception as exc:
     save(failed=True,stage=stage,error=str(exc))

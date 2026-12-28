@@ -18,7 +18,7 @@ jobs:
     timeout-minutes: 40
     env:
       BEFORE_SHA: 31d3af1960023e387dc8cde4a0c77ae1b057a8cd
-      AFTER_SHA: ff3a7290f3024b7039318091d6a0100b42e17b05
+      AFTER_SHA: 380b97ebcea087d8db343a34d81e206545c251aa
       ANDROID_AVD: regions-wifi-adb-ci
       ANDROID_SERIAL: emulator-5554
     steps:
