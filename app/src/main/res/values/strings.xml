@@ -44,7 +44,7 @@
     <string name="wifiAdbTitle">Regions Wi-Fi ADB</string>
     <string name="wifiAdbSearching">Enable Wireless debugging and select Pair device with pairing code.</string>
     <string name="wifiAdbPairingReady">Enter the six-digit code from the open Wireless debugging dialog.</string>
-    <string name="wifiAdbEnterCode">Enter pairing code</string>
+    <string name="wifiAdbEnterCode">Enter code</string>
     <string name="wifiAdbCodeHint">6-digit pairing code</string>
     <string name="wifiAdbInvalidCode">Enter exactly six digits and try again.</string>
     <string name="wifiAdbPairing">Pairing with this device…</string>

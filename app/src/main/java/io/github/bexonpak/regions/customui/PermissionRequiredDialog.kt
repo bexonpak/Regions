@@ -36,12 +36,17 @@ class PermissionRequiredDialog(
         binding.permissionRequiredDescription.movementMethod = LinkMovementMethod.getInstance()
         val builder = MaterialAlertDialogBuilder(context, R.style.ThemeOverlay_MaterialComponents_Dialog_Alert)
             .setView(binding.root)
-            .setNegativeButton(R.string.dismiss, null)
-        if (Build.VERSION.SDK_INT >= 24) {
-            builder.setPositiveButton(R.string.grantWithShizuku, null)
+        val useCustomActions = Build.VERSION.SDK_INT >= 30
+        binding.permissionActions.isVisible = useCustomActions
+        if (!useCustomActions) {
+            builder.setNegativeButton(R.string.dismiss, null)
+            if (Build.VERSION.SDK_INT >= 24) {
+                builder.setPositiveButton(R.string.grantWithShizuku, null)
+            }
         }
-        binding.wifiAdbButton.isVisible = Build.VERSION.SDK_INT >= 30
         dialog = builder.create()
+        binding.shizukuButton.setOnClickListener { onGrantWithShizuku() }
+        binding.dismissButton.setOnClickListener { dialog.dismiss() }
         binding.wifiAdbButton.setOnClickListener {
             dialog.dismiss()
             onGrantWithWifiAdb()
@@ -62,6 +67,7 @@ class PermissionRequiredDialog(
     fun setGrantInProgress(inProgress: Boolean) {
         dialog.getButton(DialogInterface.BUTTON_POSITIVE)?.isEnabled = !inProgress
         binding.wifiAdbButton.isEnabled = !inProgress
+        binding.shizukuButton.isEnabled = !inProgress
     }
 
     fun dismiss() {

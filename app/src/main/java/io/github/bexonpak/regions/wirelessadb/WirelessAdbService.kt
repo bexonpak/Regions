@@ -76,9 +76,13 @@ class WirelessAdbService : Service() {
         if (!active) return
         when (kind) {
             AdbServiceKind.PAIRING -> {
+                val newlyAvailable = endpoint != null && endpoint != pairEndpoint
                 pairEndpoint = endpoint
                 replyNonce = UUID.randomUUID().toString()
-                if (!busy && !paired) update(if (endpoint == null) R.string.wifiAdbSearching else R.string.wifiAdbPairingReady)
+                if (!busy && !paired) update(
+                    if (endpoint == null) R.string.wifiAdbSearching else R.string.wifiAdbPairingReady,
+                    alert = newlyAvailable
+                )
             }
             AdbServiceKind.CONNECT -> {
                 connectEndpoint = endpoint
@@ -149,11 +153,11 @@ class WirelessAdbService : Service() {
         }
     }
 
-    private fun update(message: Int) {
-        if (active) NotificationManagerCompat.from(this).notify(NOTIFICATION_ID, notification(message))
+    private fun update(message: Int, alert: Boolean = false) {
+        if (active) NotificationManagerCompat.from(this).notify(NOTIFICATION_ID, notification(message, alert = alert))
     }
 
-    private fun notification(message: Int, done: Boolean = false): Notification {
+    private fun notification(message: Int, done: Boolean = false, alert: Boolean = false): Notification {
         val manager = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_wifi_adb_notification)
             .setContentTitle(getString(R.string.wifiAdbTitle))
@@ -162,7 +166,7 @@ class WirelessAdbService : Service() {
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setVisibility(NotificationCompat.VISIBILITY_SECRET)
             .setLocalOnly(true)
-            .setOnlyAlertOnce(true)
+            .setOnlyAlertOnce(!alert)
             .setOngoing(!done)
             .setAutoCancel(done)
             .setContentIntent(PendingIntent.getActivity(
