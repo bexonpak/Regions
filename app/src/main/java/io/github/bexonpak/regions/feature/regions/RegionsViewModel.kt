@@ -87,19 +87,11 @@ class RegionsViewModel : BaseViewModel<RegionsViewState, RegionsViewEvent>(Regio
         }
     }
 
-    fun removeFavorite(context: Context, locale: Locale) {
+    fun toggleFavorite(context: Context, locale: Locale) {
         viewModelScope.launch {
-            SharedPreferenceHelpers.removeFavorite(context, locale)
+            val added = SharedPreferenceHelpers.toggleFavorite(context, locale)
             refreshLocaleLists(context)
-            removeShortcuts(context, locale)
-        }
-    }
-
-    fun addFavorite(context: Context, locale: Locale) {
-        viewModelScope.launch {
-            SharedPreferenceHelpers.addFavorite(context, locale)
-            refreshLocaleLists(context)
-            addShortcut(context, locale)
+            if (added) addShortcut(context, locale) else removeShortcuts(context, locale)
         }
     }
 
@@ -136,13 +128,14 @@ class RegionsViewModel : BaseViewModel<RegionsViewState, RegionsViewEvent>(Regio
                         Uri.parse("bxn://io.github.bexonpak.regions?language=$language&country=$country&variant=$variant"))
                 )
                 .build()
-            ShortcutManagerCompat.pushDynamicShortcut(context, shortcut)
+            // Launcher shortcut quota or failures must not alter the saved favorite.
+            runCatching { ShortcutManagerCompat.pushDynamicShortcut(context, shortcut) }
         }
     }
 
     private fun removeShortcuts(context: Context, locale: Locale) {
         viewModelScope.launch {
-            ShortcutManagerCompat.removeDynamicShortcuts(context, listOf(locale.toString()))
+            runCatching { ShortcutManagerCompat.removeDynamicShortcuts(context, listOf(locale.toString())) }
         }
     }
 

@@ -27,13 +27,7 @@ class RegionsAllFragment : Fragment() {
         LocaleListAdapter(
             LayoutInflater.from(requireContext()),
             lifecycleScope,
-            { locale, favorite ->
-                if (favorite) {
-                    activityViewModel.removeFavorite(requireContext(), locale)
-                } else {
-                    activityViewModel.addFavorite(requireContext(), locale)
-                }
-            }
+            { locale -> activityViewModel.toggleFavorite(requireContext(), locale) }
         ) { locale ->
             if (activityViewModel.viewStateFlow.value.permissionGranted) {
                 Regions.setLocale(locale)

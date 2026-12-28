@@ -1,7 +1,6 @@
 package io.github.bexonpak.regions.feature.regions
 
 import android.content.res.ColorStateList
-import android.graphics.ColorFilter
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -12,13 +11,12 @@ import androidx.recyclerview.widget.RecyclerView
 import io.github.bexonpak.regions.R
 import io.github.bexonpak.regions.databinding.ItemLocaleBinding
 import java.util.Locale
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
 class LocaleListAdapter(
     private val inflater: LayoutInflater,
     private val coroutineScope: LifecycleCoroutineScope,
-    private val onFavorite: (locale: Locale, favorite: Boolean) -> Unit,
+    private val onFavorite: (locale: Locale) -> Unit,
     private val onLocaleSelected: (locale: Locale) -> Unit,
 ) : RecyclerView.Adapter<RecyclerView.ViewHolder>()  {
 
@@ -48,8 +46,9 @@ class LocaleListAdapter(
         private val onLocaleSelected: (locale: Locale) -> Unit,
     ) : RecyclerView.ViewHolder(itemView) {
         private val binding = ItemLocaleBinding.bind(itemView)
+        private val defaultIconTint = binding.materialButton.iconTint
 
-        fun bind(locale: Locale, isFavorite: Boolean, onFavorite: (locale: Locale, favorite: Boolean) -> Unit) {
+        fun bind(locale: Locale, isFavorite: Boolean, onFavorite: (locale: Locale) -> Unit) {
             binding.name.text = locale.displayName
             binding.code.text = locale.toString()
             binding.root.setOnClickListener {
@@ -58,17 +57,17 @@ class LocaleListAdapter(
                 }
             }
             binding.materialButton.setOnClickListener {
-                coroutineScope.launch {
-                    onFavorite.invoke(locale, isFavorite)
-                }
+                onFavorite(locale)
             }
-            if (isFavorite) {
-                binding.materialButton.icon = AppCompatResources.getDrawable(itemView.context, R.drawable.twotone_star_24_yellow)
-                binding.materialButton.iconTint = ColorStateList.valueOf(
-                    ContextCompat.getColor(itemView.context, R.color.yellow)
-                )
+            binding.materialButton.isSelected = isFavorite
+            binding.materialButton.icon = AppCompatResources.getDrawable(
+                itemView.context,
+                if (isFavorite) R.drawable.twotone_star_24_yellow else R.drawable.twotone_star_24
+            )
+            binding.materialButton.iconTint = if (isFavorite) {
+                ColorStateList.valueOf(ContextCompat.getColor(itemView.context, R.color.yellow))
             } else {
-                binding.materialButton.icon = AppCompatResources.getDrawable(itemView.context, R.drawable.twotone_star_24)
+                defaultIconTint
             }
         }
 

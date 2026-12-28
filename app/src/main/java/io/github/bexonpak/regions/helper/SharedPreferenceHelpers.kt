@@ -3,7 +3,6 @@ package io.github.bexonpak.regions.helper
 import android.app.Application
 import android.content.Context
 import android.content.SharedPreferences
-import android.util.Log
 import androidx.preference.PreferenceManager
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
@@ -98,29 +97,18 @@ object SharedPreferenceHelpers {
         }
     }
 
-    fun addFavorite(context: Context, locale: Locale) {
-        val json = get(context, FAVORITES_KEY, "") as String
-        if (json != "") {
-            val type = object : TypeToken<HashMap<String, Boolean>>() {}.type
-            val fromJson = gson.fromJson(json, type) as HashMap<String, Boolean>
-            fromJson[locale.toString()] = true
-            put(context, FAVORITES_KEY, gson.toJson(fromJson))
-        } else {
-            val map = HashMap<String, Boolean>()
-            map[locale.toString()] = true
-            put(context, FAVORITES_KEY, gson.toJson(map))
-        }
+    /** Toggle against the current stored state, not a previously bound list row. */
+    @Synchronized
+    fun toggleFavorite(context: Context, locale: Locale): Boolean {
+        val result = toggleFavoriteCode(getFavorites(context).toSet(), locale.toString())
+        put(context, FAVORITES_KEY, gson.toJson(result.codes.associateWith { true }))
+        return result.added
     }
+}
 
-    fun removeFavorite(context: Context, locale: Locale) {
-        val json = get(context, FAVORITES_KEY, "") as String
-        Log.d("TAG", "removeFavorite: ${gson.toJson(json)}")
-        if (json != "") {
-            val type = object : TypeToken<HashMap<String, Boolean>>() {}.type
-            val fromJson = gson.fromJson(json, type) as HashMap<String, Boolean>
-            fromJson.remove(locale.toString())
-            put(context, FAVORITES_KEY, gson.toJson(fromJson))
-        }
-    }
+internal data class FavoriteToggleResult(val codes: Set<String>, val added: Boolean)
 
+internal fun toggleFavoriteCode(current: Set<String>, code: String): FavoriteToggleResult {
+    val added = code !in current
+    return FavoriteToggleResult(if (added) current + code else current - code, added)
 }
