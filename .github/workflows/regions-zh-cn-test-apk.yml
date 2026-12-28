@@ -1,0 +1,90 @@
+name: Regions Chinese localization test APK
+on:
+  push:
+    branches:
+      - test/regions-zh-cn-apk-05d9aeb
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      SOURCE_SHA: 05d9aebe99f0fa9fdeeb39364f806a5b271a1f65
+      TEST_PACKAGE: io.github.bexonpak.zhctest
+    steps:
+      - name: Check out exact reviewed PR revision
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ env.SOURCE_SHA }}
+          persist-credentials: false
+      - name: Prepare Android SDK
+        run: |
+          set -euo pipefail
+          sdkmanager --install "platform-tools" "platforms;android-30" "platforms;android-31" "build-tools;30.0.2"
+      - name: Set up JDK 11
+        uses: actions/setup-java@c5195efecf7bdfc987ee8bae7a71cb8b11521c00
+        with:
+          distribution: temurin
+          java-version: '11'
+      - name: Isolate test package and permissions
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          python - <<'PY'
+          from pathlib import Path
+          import os
+          old = "io.github.bexonpak.regions"
+          new = os.environ["TEST_PACKAGE"]
+          def replace(path, old_text, new_text):
+              p = Path(path)
+              s = p.read_text()
+              assert s.count(old_text) == 1, path
+              p.write_text(s.replace(old_text, new_text))
+          replace("app/build.gradle.kts", f'applicationId = "{old}"', f'applicationId = "{new}"')
+          replace("app/src/main/AndroidManifest.xml", f'android:host="{old}"', f'android:host="{new}"')
+          k = "app/src/main/java/io/github/bexonpak/regions/"
+          replace(k+"shizuku/ConfigurationPermissionService.kt", f'"{old}", "android.permission.CHANGE_CONFIGURATION"', f'"{new}", "android.permission.CHANGE_CONFIGURATION"')
+          replace(k+"wirelessadb/WirelessAdbTransport.kt", f"pm grant {old} android.permission.CHANGE_CONFIGURATION", f"pm grant {new} android.permission.CHANGE_CONFIGURATION")
+          replace(k+"feature/regions/RegionsViewModel.kt", f"bxn://{old}?", f"bxn://{new}?")
+          for action in ("BEGIN","PAIR","CANCEL"):
+              replace(k+"wirelessadb/WirelessAdbService.kt", f'"{old}.wifi.{action}"', f'"{new}.wifi.{action}"')
+          for locale in ("values","values-zh-rCN"):
+              replace(f"app/src/main/res/{locale}/strings.xml", f"pm grant {old} android.permission.CHANGE_CONFIGURATION", f"pm grant {new} android.permission.CHANGE_CONFIGURATION")
+          replace("app/src/main/res/values/strings.xml", '<string name="app_name" translatable="false">Regions</string>', '<string name="app_name" translatable="false">Regions 中文测试</string>')
+          PY
+          git diff --stat
+      - name: Build isolated debug APK and run unit tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          chmod +x gradlew
+          ./gradlew :app:assembleDebug :app:testDebugUnitTest --no-daemon --console=plain
+      - name: Verify APK identity and debug signature
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p artifact
+          cp app/build/outputs/apk/debug/app-debug.apk artifact/Regions-1.1.0-zh-CN-test.apk
+          APK=artifact/Regions-1.1.0-zh-CN-test.apk
+          "$ANDROID_HOME/build-tools/30.0.2/aapt" dump badging "$APK" | tee artifact/badging.txt
+          grep -F "package: name='$TEST_PACKAGE' versionCode='2' versionName='1.1.0'" artifact/badging.txt
+          "$ANDROID_HOME/build-tools/30.0.2/apksigner" verify --verbose --print-certs "$APK" | tee artifact/signature.txt
+          grep -F 'CN=Android Debug' artifact/signature.txt
+          (cd artifact && sha256sum Regions-1.1.0-zh-CN-test.apk > apk-sha256.txt)
+          python - <<'PY'
+          import pathlib,xml.etree.ElementTree as E,json,os
+          r=[E.parse(p).getroot() for p in pathlib.Path("app/build/test-results/testDebugUnitTest").glob("*.xml")]
+          result={k:sum(int(x.get(k,0)) for x in r) for k in ("tests","failures","errors","skipped")}
+          assert result["tests"] >= 32 and result["failures"] == 0 and result["errors"] == 0
+          result.update(source_sha=os.environ["SOURCE_SHA"],package=os.environ["TEST_PACKAGE"])
+          pathlib.Path("artifact/result.json").write_text(json.dumps(result,indent=2))
+          PY
+      - name: Upload test APK
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: regions-zh-cn-test-apk-05d9aeb
+          path: artifact/
+          retention-days: 3
+          if-no-files-found: error
