@@ -47,6 +47,9 @@ class PermissionDialogTest {
             onView(withId(R.id.dismissButton)).check(matches(isDisplayed()))
             instrumentation.waitForIdleSync()
             fun capture(name: String) {
+                instrumentation.waitForIdleSync()
+                Thread.sleep(1500)
+                instrumentation.waitForIdleSync()
                 val screen = instrumentation.uiAutomation.takeScreenshot()
                 assertNotNull(screen)
                 File(instrumentation.targetContext.filesDir, name).outputStream().use {

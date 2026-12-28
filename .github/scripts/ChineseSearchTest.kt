@@ -37,6 +37,7 @@ class ChineseSearchTest {
                 search.setQuery("zh", false)
                 assertEquals("zh", search.query.toString())
                 val manager = activity.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+                search.clearFocus()
                 manager.hideSoftInputFromWindow(search.windowToken, 0)
             }
             var codes = emptyList<String>()
@@ -50,7 +51,12 @@ class ChineseSearchTest {
             }
             assertTrue("Expected filtered Chinese locale codes, actual: " + codes, codes.isNotEmpty())
             assertTrue(codes.all { it.startsWith("zh") })
+            Thread.sleep(3000)
             instrumentation.waitForIdleSync()
+            scenario.onActivity { activity ->
+                val settled = visibleCodes(activity.window.decorView)
+                assertTrue("Filtered results must remain visible: " + settled, settled.isNotEmpty() && settled.all { it.startsWith("zh") })
+            }
             val image = instrumentation.uiAutomation.takeScreenshot()
             assertNotNull(image)
             File(instrumentation.targetContext.filesDir, "zh-search.png").outputStream().use {

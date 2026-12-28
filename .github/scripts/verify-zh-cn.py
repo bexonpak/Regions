@@ -152,6 +152,12 @@ try:
         time.sleep(.5)
     assert "Regions Wi-Fi ADB" in notification and "请开启无线调试" in notification,"Localized foreground notification was not posted"
     adb("shell","cmd","statusbar","expand-notifications")
+    title=has_text("Regions Wi-Fi ADB")
+    # A collapsed notification ellipsizes the translated copy. Expand the card
+    # by swiping down from the header, then check the complete last phrase.
+    x,y,X,Y=map(int,re.findall(r"\d+",title.get("bounds","")))
+    adb("shell","input","swipe",str((x+X)//2),str((y+Y)//2),str((x+X)//2),str(min(1750,(y+Y)//2+460)),"450")
+    time.sleep(1.5)
     has_text("Regions Wi-Fi ADB")
     shot("after-wifi-notification")
     adb("shell","cmd","statusbar","collapse")
