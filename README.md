@@ -36,7 +36,7 @@ Wireless debugging and remove the Regions entry from Paired devices.
 Notifications must be enabled for Regions. USB ADB and Shizuku remain available.
 
 
-Look here [https://note.bexonbai.com/android-custom-ui-lacks-language-in-settings-1762da](https://note.bexonbai.com/android-custom-ui-lacks-language-in-settings-1762da)
+Look here [https://blog.bexonbai.com/archives/201](https://blog.bexonbai.com/archives/201)
 
 License
 -------
