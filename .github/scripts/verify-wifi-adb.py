@@ -48,7 +48,27 @@ def lang():
     return adb("shell","getprop","persist.sys.locale")
 try:
     save()
-    adb("shell","settings","put","global","development_settings_enabled","1")
+    # Android 12 uses a no-op DevelopmentSettingsDisabledActivity until the actual
+    # Build number preference enables the real Settings component. A global
+    # settings put alone leaves that component disabled.
+    stage="enable-developer-options"
+    adb("shell","am","start","-W","-a","android.settings.DEVICE_INFO_SETTINGS")
+    for _ in range(10):
+        try:
+            build_number=wait("^Build number$",timeout=4)
+            break
+        except RuntimeError:
+            adb("shell","input","swipe","540","1530","540","450","350")
+    else:
+        raise RuntimeError("Build number preference not found in About phone")
+    for _ in range(7):
+        tap(build_number)
+        time.sleep(.30)
+    time.sleep(1)
+    resolved=adb("shell","cmd","package","resolve-activity","--brief","-a","android.settings.APPLICATION_DEVELOPMENT_SETTINGS")
+    assert "DevelopmentSettingsDisabledActivity" not in resolved and "com.android.settings/" in resolved, "Developer options component stayed disabled after actual Build number taps"
+    assert adb("shell","settings","get","global","development_settings_enabled")=="1", "Developer options setting not enabled"
+    save(developer_options_ready=True)
     adb("shell","svc","wifi","enable")
     stage="before"
     launch("before-src"); instructions(); shot("before-permission-dialog")
@@ -156,5 +176,6 @@ except Exception as exc:
             (A/"failure-ui.xml").write_text(ET.tostring(dump(),encoding="unicode"))
         except Exception: pass
     raise
+
 
 
