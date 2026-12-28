@@ -1,0 +1,101 @@
+name: Regions wireless ADB UI test
+
+on:
+  push:
+    branches:
+      - test/regions-wifi-adb-15-screenshots
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      BEFORE_SHA: 31d3af1960023e387dc8cde4a0c77ae1b057a8cd
+      AFTER_SHA: 45b51666c888ff4d999024002f9776c9720f3ace
+      ANDROID_AVD: regions-wifi-adb-ci
+      ANDROID_SERIAL: emulator-5554
+    steps:
+      - name: Check out test harness
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          path: harness
+          persist-credentials: false
+      - name: Check out before version
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ env.BEFORE_SHA }}
+          path: before-src
+          persist-credentials: false
+      - name: Check out after version
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ env.AFTER_SHA }}
+          path: after-src
+          persist-credentials: false
+      - name: Prepare Android SDK and emulator
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts
+          export JAVA_HOME="${JAVA_HOME_17_X64:-$JAVA_HOME}"
+          export PATH="$JAVA_HOME/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          test -e /dev/kvm
+          sudo chmod 666 /dev/kvm
+          sdkmanager --install "platform-tools" "emulator" "platforms;android-30" "platforms;android-31" "build-tools;30.0.2" "system-images;android-31;google_apis;x86_64"
+          mkdir -p "$RUNNER_TEMP/regions-avd" "$RUNNER_TEMP/regions-android-home"
+          echo "ANDROID_AVD_HOME=$RUNNER_TEMP/regions-avd" >> "$GITHUB_ENV"
+          echo "ANDROID_USER_HOME=$RUNNER_TEMP/regions-android-home" >> "$GITHUB_ENV"
+          printf '%s\n' "$ANDROID_HOME/platform-tools" "$ANDROID_HOME/emulator" "$ANDROID_HOME/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+      - name: Set up JDK 11
+        uses: actions/setup-java@c5195efecf7bdfc987ee8bae7a71cb8b11521c00
+        with:
+          distribution: temurin
+          java-version: '11'
+      - name: Build exact revisions and unit tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C before-src rev-parse HEAD)" = "$BEFORE_SHA"
+          test "$(git -C after-src rev-parse HEAD)" = "$AFTER_SHA"
+          (cd before-src && chmod +x gradlew && ./gradlew :app:assembleDebug --no-daemon --console=plain) 2>&1 | tee artifacts/before-build.log
+          (cd after-src && chmod +x gradlew && ./gradlew :app:assembleDebug :app:testDebugUnitTest --no-daemon --console=plain) 2>&1 | tee artifacts/after-build.log
+          cp -r after-src/app/build/test-results/testDebugUnitTest artifacts/unit-tests
+      - name: Run the real Android UI and capture screenshots
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$ANDROID_AVD_HOME" "$ANDROID_USER_HOME"
+          JAVA_HOME="${JAVA_HOME_17_X64:-$JAVA_HOME}" avdmanager create avd --force --name "$ANDROID_AVD" --path "$ANDROID_AVD_HOME/$ANDROID_AVD.avd" --package "system-images;android-31;google_apis;x86_64" --device "pixel_4" <<< "no"
+          emulator -list-avds | grep -Fx "$ANDROID_AVD"
+          emulator -avd "$ANDROID_AVD" -port 5554 -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 2048 -cores 2 > artifacts/emulator.log 2>&1 &
+          emulator_pid=$!
+          sleep 5
+          kill -0 "$emulator_pid"
+          timeout 300 adb wait-for-device
+          timeout 300 bash -c 'until test "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1; do sleep 2; done'
+          adb shell input keyevent 82
+          adb shell settings put global window_animation_scale 0
+          adb shell settings put global transition_animation_scale 0
+          adb shell settings put global animator_duration_scale 0
+          adb shell wm size 1080x1920
+          adb shell wm density 420
+          python harness/.github/scripts/verify-wifi-adb.py
+      - name: Capture diagnostic logs
+        if: always()
+        shell: bash
+        run: |
+          mkdir -p artifacts
+          adb devices -l > artifacts/devices.txt || true
+          adb logcat -d -t 4000 | grep -E 'AndroidRuntime|Regions|WirelessAdb|PairingConnectionCtx|AdbConnection' | sed -E 's/\b[0-9]{6}\b/[redacted]/g' > artifacts/logcat.txt || true
+      - name: Preserve real screenshots and test evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: regions-wifi-adb-test
+          path: artifacts/
+          retention-days: 7
+          if-no-files-found: error
+

@@ -1,0 +1,134 @@
+"""Verify the real Android wireless-debugging screen, notification reply, and language grant."""
+import json, os, pathlib, re, subprocess, time, xml.etree.ElementTree as ET
+
+A=pathlib.Path("artifacts"); A.mkdir(exist_ok=True)
+P="io.github.bexonpak.regions"; ACT=P+"/.feature.regions.MainActivity"
+RESULT={"before_sha":os.environ["BEFORE_SHA"],"after_sha":os.environ["AFTER_SHA"]}
+stage="initial"
+def save(**kw):
+    RESULT.update(kw); (A/"result.json").write_text(json.dumps(RESULT,indent=2))
+def adb(*args, check=True, timeout=55):
+    return subprocess.run(["adb",*args],check=check,timeout=timeout,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True).stdout.strip()
+def dump():
+    adb("shell","uiautomator","dump","/sdcard/regions-wifi.xml")
+    return ET.fromstring(adb("shell","cat","/sdcard/regions-wifi.xml"))
+def wait(regex, fields=("text","content-desc"), timeout=45):
+    end=time.monotonic()+timeout; pattern=re.compile(regex,re.I)
+    while time.monotonic()<end:
+        try:
+            for n in dump().iter("node"):
+                if any(pattern.search(n.get(f,"")) for f in fields): return n
+        except (subprocess.SubprocessError,ET.ParseError): pass
+        time.sleep(.5)
+    raise RuntimeError("Missing UI control: "+regex)
+def tap(n):
+    a,b,c,d=map(int,re.findall(r"\d+",n.get("bounds","")))
+    adb("shell","input","tap",str((a+c)//2),str((b+d)//2))
+def shot(name):
+    raw=subprocess.check_output(["adb","exec-out","screencap","-p"],timeout=25)
+    assert raw.startswith(b"\x89PNG\r\n\x1a\n"); (A/(name+".png")).write_bytes(raw)
+def launch(folder):
+    adb("uninstall",P,check=False)
+    adb("install",folder+"/app/build/outputs/apk/debug/app-debug.apk")
+    adb("shell","am","start","-W","-n",ACT)
+    wait("^Regions$")
+def instructions():
+    tap(wait("^How to do$"))
+    wait("^Permission required$")
+def permission():
+    out=adb("shell","dumpsys","package",P)
+    return bool(re.search(r"android\.permission\.CHANGE_CONFIGURATION: granted=true",out))
+def check_grant():
+    end=time.monotonic()+60
+    while time.monotonic()<end:
+        if permission(): return
+        time.sleep(1)
+    raise RuntimeError("Real CHANGE_CONFIGURATION permission not granted")
+def lang():
+    return adb("shell","getprop","persist.sys.locale")
+try:
+    save()
+    adb("shell","settings","put","global","development_settings_enabled","1")
+    adb("shell","svc","wifi","enable")
+    stage="before"
+    launch("before-src"); instructions(); shot("before-permission-dialog")
+    stage="after"
+    launch("after-src"); instructions(); wait("^Wi-Fi ADB$"); shot("after-permission-dialog")
+    assert not permission()
+    stage="wireless-settings"
+    tap(wait("^Wi-Fi ADB$"))
+    # Some Android versions open developer options rather than the wireless debug screen.
+    wait("Developer options|Wireless debugging",timeout=30)
+    try:
+        tap(wait("^Wireless debugging$",timeout=6))
+    except RuntimeError:
+        for _ in range(8):
+            adb("shell","input","swipe","540","1500","540","450","350")
+            try:
+                tap(wait("^Wireless debugging$",timeout=3));break
+            except RuntimeError: pass
+        else: raise RuntimeError("Wireless debugging unavailable inside Developer options")
+    stage="enable-wireless-debugging"
+    # On the wireless debugging page the first switch or title row enables the service.
+    try: wait("Pair device with pairing code",timeout=5)
+    except RuntimeError:
+        tap(wait("^Use wireless debugging$|^Wireless debugging$",timeout=8))
+    # Wi-Fi trust confirmation if shown.
+    try:
+        allow=wait("^Allow$",timeout=6); tap(allow)
+    except RuntimeError: pass
+    stage="open-pairing-dialog"
+    tap(wait("^Pair device with pairing code$",timeout=30))
+    # Do not print, save, or capture the active pairing code.
+    stage="get-pairing-code"
+    code=wait(r"^[0-9]{6}$",timeout=20).get("text")
+    assert re.fullmatch(r"[0-9]{6}",code)
+    stage="notification-pairing"
+    adb("shell","cmd","statusbar","expand-notifications")
+    reply=wait("^Enter pairing code$",timeout=35)
+    shot("notification-pairing")
+    tap(reply)
+    wait("6-digit pairing code",timeout=10)
+    adb("shell","input","text",code)
+    code=None
+    # Inline reply generally has the SystemUI send button with content description Send.
+    tap(wait("^Send$|^Send reply$",timeout=15))
+    stage="verify-granted"
+    check_grant()
+    save(paired_and_granted=True)
+    adb("shell","cmd","statusbar","expand-notifications")
+    wait("Permission granted",timeout=20); shot("notification-success")
+    adb("shell","cmd","statusbar","collapse")
+    adb("shell","am","start","-W","-n",ACT)
+    wait("^Regions$")
+    shot("after-grant")
+    # Check actual reversible system language change using Regions, not a shell grant or locale command.
+    stage="language"
+    original=lang()
+    if not original: original=adb("shell","getprop","persist.sys.locale")
+    tap(wait("^Search$",fields=("content-desc","text")))
+    adb("shell","input","text","French")
+    tap(wait("^French \(France\)$|^French$"))
+    deadline=time.monotonic()+15
+    while time.monotonic()<deadline and not lang().startswith("fr"): time.sleep(.5)
+    assert lang().startswith("fr"),"System locale did not change to French"
+    shot("actual-french-system-language")
+    # Return to original locale using the app if possible.
+    adb("shell","am","start","-W","-n",ACT)
+    try:
+        tap(wait("^Search$|^Rechercher$",fields=("content-desc","text"),timeout=8))
+        adb("shell","input","text","English")
+        tap(wait("^English \(United States\)$|^anglais \(États-Unis\)$",timeout=12))
+        deadline=time.monotonic()+15
+        while time.monotonic()<deadline and not lang().startswith("en"): time.sleep(.5)
+    finally:
+        assert lang().startswith("en"),"Could not restore English through the app"
+    save(language_changed=True,language_restored=True)
+    print(json.dumps(RESULT))
+except Exception as exc:
+    save(failed=True,stage=stage,error=str(exc))
+    # Do not capture a visible pairing code on a failed pairing-stage test.
+    if stage not in ("get-pairing-code","open-pairing-dialog","notification-pairing"):
+        try: shot("failure")
+        except Exception: pass
+    raise
