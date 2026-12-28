@@ -53,17 +53,32 @@ try:
     # settings put alone leaves that component disabled.
     stage="enable-developer-options"
     adb("shell","am","start","-W","-a","android.settings.DEVICE_INFO_SETTINGS")
-    for _ in range(10):
+    build_number=None
+    for _ in range(4):
         try:
-            build_number=wait("^Build number$",timeout=4)
+            build_number=wait("^Build number$",timeout=5)
             break
         except RuntimeError:
             adb("shell","input","swipe","540","1530","540","450","350")
+    if build_number is None:
+        # On this exact 1080x1920 Android 12 image the About emulated device
+        # screen's live Up time row can prevent UIAutomator reaching idle.
+        # Verified screenshot from run 52235434437 shows Build number at the
+        # bottom after scrolling. Check the system screen and size first,
+        # scroll to the end, then use the observed row coordinate.
+        assert "1080x1920" in adb("shell","wm","size")
+        top=adb("shell","dumpsys","activity","activities")
+        assert re.search(r"(?:mResumedActivity|topResumedActivity).*com\.android\.settings/[^\n]*DeviceInfo",top,re.I), "About device is not foreground"
+        for _ in range(5):
+            adb("shell","input","swipe","540","1530","540","450","350")
+        shot("developer-options-setup")
+        for _ in range(7):
+            adb("shell","input","tap","340","1620")
+            time.sleep(.3)
     else:
-        raise RuntimeError("Build number preference not found in About phone")
-    for _ in range(7):
-        tap(build_number)
-        time.sleep(.30)
+        for _ in range(7):
+            tap(build_number)
+            time.sleep(.3)
     time.sleep(1)
     resolved=adb("shell","cmd","package","resolve-activity","--brief","-a","android.settings.APPLICATION_DEVELOPMENT_SETTINGS")
     assert "DevelopmentSettingsDisabledActivity" not in resolved and "com.android.settings/" in resolved, "Developer options component stayed disabled after actual Build number taps"
@@ -176,6 +191,7 @@ except Exception as exc:
             (A/"failure-ui.xml").write_text(ET.tostring(dump(),encoding="unicode"))
         except Exception: pass
     raise
+
 
 
 
