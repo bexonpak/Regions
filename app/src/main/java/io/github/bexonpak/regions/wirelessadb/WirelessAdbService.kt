@@ -11,6 +11,7 @@ import android.content.Intent
 import android.os.Build
 import android.os.IBinder
 import android.provider.Settings
+import android.util.Log
 import android.widget.Toast
 import androidx.annotation.RequiresApi
 import androidx.core.app.NotificationCompat
@@ -182,6 +183,13 @@ class WirelessAdbService : Service() {
                     R.drawable.ic_wifi_adb_notification, getString(R.string.wifiAdbEnterCode), replyIntent
                 ).addRemoteInput(input).setAllowGeneratedReplies(false).build())
             }
+            if (pairEndpoint == null && !busy && !paired) {
+                val options = PendingIntent.getActivity(
+                    this, 4, Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS),
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                )
+                manager.addAction(0, getString(R.string.wifiAdbOpenSettings), options)
+            }
             val cancel = PendingIntent.getService(
                 this, 3, Intent(this, WirelessAdbService::class.java).setAction(ACTION_CANCEL),
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
@@ -247,20 +255,20 @@ class WirelessAdbService : Service() {
             try {
                 ContextCompat.startForegroundService(activity,
                     Intent(activity, WirelessAdbService::class.java).setAction(ACTION_BEGIN))
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                Log.w("RegionsWiFiAdb", "Unable to start authorization service", e)
                 Toast.makeText(activity, R.string.wifiAdbFailure, Toast.LENGTH_LONG).show()
                 return
             }
-            val wirelessSettings = Intent("android.settings.WIRELESS_DEBUGGING_SETTINGS")
+            // Use the public developer-options action. OEM-specific wireless debugging
+            // activities may return immediately without displaying Settings.
             try {
-                activity.startActivity(wirelessSettings)
-            } catch (_: Exception) {
-                try {
-                    activity.startActivity(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS))
-                } catch (_: Exception) {
-                    Toast.makeText(activity, R.string.wifiAdbSettingsUnavailable, Toast.LENGTH_LONG).show()
-                }
+                activity.startActivity(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS))
+            } catch (e: Exception) {
+                Log.w("RegionsWiFiAdb", "Unable to open Developer options", e)
+                Toast.makeText(activity, R.string.wifiAdbSettingsUnavailable, Toast.LENGTH_LONG).show()
             }
         }
     }
 }
+
