@@ -89,22 +89,17 @@ try:
     has_text("博客")
     shot("after-permission")
     tap(node_id("dismissButton"))
-    # Toolbar and search use the localized resource.
-    tap(node_id("search"))
-    wait(lambda ns:next((n for n in ns if "输入语言或地区名称…" in (n.get("text","")+n.get("hint","")+n.get("content-desc",""))),None),"localized search hint")
-    # Under zh-CN, Gboard may keep ASCII keystrokes in its pinyin preedit.
-    # Verify committed query text, not merely a keyboard candidate.
-    adb("shell","input","text","zh")
-    try:
-        wait(lambda ns:next((n for n in ns if n.get("resource-id","").endswith(":id/search_src_text") and n.get("text")=="zh"),None),"committed search query",5)
-    except RuntimeError:
-        # The preceding run's screenshot shows the literal zh suggestion above the keyboard.
-        # Tap that suggestion on this fixed 1080x1920 emulator rather than committing a Chinese candidate.
-        adb("shell","input","tap","45","1111")
-        wait(lambda ns:next((n for n in ns if n.get("resource-id","").endswith(":id/search_src_text") and n.get("text")=="zh"),None),"committed literal pinyin",8)
-    wait(lambda ns:next((n for n in ns if n.get("resource-id","").endswith(":id/code") and n.get("text","").startswith("zh")),None),"Chinese locale results")
-    adb("shell","input","keyevent","4")
-    shot("after-search")
+    # A separate on-device instrumentation test sets an actual SearchView query.
+    # This avoids the system keyboard retaining uncommitted pinyin in its preedit.
+    adb("install","after-src/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk")
+    adb("shell","am","force-stop",P)
+    logs=adb("shell","am","instrument","-w","-r","-e","class","io.github.bexonpak.regions.ChineseSearchTest",P+".test/androidx.test.runner.AndroidJUnitRunner",timeout=150)
+    (A/"search-instrumentation.log").write_text(logs)
+    print(logs,flush=True)
+    assert "OK (1 test)" in logs
+    shot_data=subprocess.check_output(["adb","exec-out","run-as",P,"cat","files/zh-search.png"],timeout=25)
+    assert shot_data.startswith(b"\x89PNG\r\n\x1a\n")
+    (A/"after-search.png").write_bytes(shot_data)
     launch()
     # Menu text: the overflow affordance is translated by AndroidX.
     overflow=wait(lambda ns:next((n for n in ns if "更多选项" in n.get("content-desc","") or "More options" in n.get("content-desc","")),None),"overflow menu")
@@ -114,8 +109,14 @@ try:
     adb("shell","input","keyevent","4")
     # Verify the actual in-app Wi-Fi ADB foreground notification language.
     tap(node_id("tips"));tap(node_id("wifiAdbButton"))
+    deadline=time.monotonic()+25
+    while time.monotonic()<deadline:
+        notification=adb("shell","dumpsys","notification","--noredact")
+        if "Regions Wi-Fi ADB" in notification and "请开启无线调试" in notification:break
+        time.sleep(.5)
+    assert "Regions Wi-Fi ADB" in notification and "请开启无线调试" in notification,"Localized foreground notification was not posted"
     adb("shell","cmd","statusbar","expand-notifications")
-    has_text("Regions Wi-Fi ADB");has_text("请开启无线调试")
+    has_text("Regions Wi-Fi ADB")
     shot("after-wifi-notification")
     adb("shell","cmd","statusbar","collapse")
     adb("shell","am","force-stop",P)
@@ -131,5 +132,6 @@ except Exception as exc:
         shot("failure");(A/"failure-ui.xml").write_text(ET.tostring(dump(),encoding="unicode"))
     except Exception:pass
     raise
+
 
 

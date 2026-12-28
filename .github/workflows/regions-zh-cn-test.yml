@@ -65,7 +65,9 @@ jobs:
           test "$(git -C before-src rev-parse HEAD)" = "$BEFORE_SHA"
           test "$(git -C after-src rev-parse HEAD)" = "$AFTER_SHA"
           (cd before-src && chmod +x gradlew && ./gradlew :app:assembleDebug --no-daemon --console=plain) 2>&1 | tee artifacts/before-build.log
-          (cd after-src && chmod +x gradlew && ./gradlew :app:assembleDebug :app:assembleRelease :app:testDebugUnitTest --no-daemon --console=plain --stacktrace) 2>&1 | tee artifacts/after-build.log
+          mkdir -p after-src/app/src/androidTest/java/io/github/bexonpak/regions
+          cp harness/.github/scripts/ChineseSearchTest.kt after-src/app/src/androidTest/java/io/github/bexonpak/regions/
+          (cd after-src && chmod +x gradlew && ./gradlew :app:assembleDebug :app:assembleRelease :app:assembleDebugAndroidTest :app:testDebugUnitTest --no-daemon --console=plain --stacktrace) 2>&1 | tee artifacts/after-build.log
           cp -r after-src/app/build/test-results/testDebugUnitTest artifacts/unit-tests
       - name: Run the real Android UI and capture screenshots
         shell: bash
@@ -104,6 +106,7 @@ jobs:
           path: artifacts/
           retention-days: 7
           if-no-files-found: error
+
 
 
 
