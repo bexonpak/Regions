@@ -24,6 +24,7 @@ import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
@@ -44,6 +45,7 @@ class WirelessAdbService : Service() {
     private var paired = false
     private var connecting = false
     private var attempt = 0
+    private var connectScanTimeout: Job? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -60,11 +62,14 @@ class WirelessAdbService : Service() {
     private fun startSession() {
         active = true
         startForeground(NOTIFICATION_ID, notification(R.string.wifiAdbSearching))
+        NotificationManagerCompat.from(this).cancel(RESULT_NOTIFICATION_ID)
         if (WirelessAdbTransport.hasPermission(this)) {
             finish(R.string.wifiAdbSuccess)
             return
         }
-        discovery = LocalAdbDiscovery(this, ::onEndpointChanged) { finish(R.string.wifiAdbFailure) }
+        discovery = LocalAdbDiscovery(this, ::onEndpointChanged, setOf(AdbServiceKind.PAIRING)) {
+            finish(R.string.wifiAdbFailure)
+        }
         discovery?.start()
         scope.launch {
             delay(SESSION_TIMEOUT)
@@ -86,7 +91,7 @@ class WirelessAdbService : Service() {
             }
             AdbServiceKind.CONNECT -> {
                 connectEndpoint = endpoint
-                if (paired && !connecting) connect()
+                if (paired && !connecting && endpoint != null) connect()
             }
         }
     }
@@ -118,14 +123,38 @@ class WirelessAdbService : Service() {
                 return@launch
             }
             paired = true
-            update(R.string.wifiAdbConnecting)
-            connect()
+            pairEndpoint = null
+            replyNonce = ""
+            startConnectDiscovery()
+        }
+    }
+
+    // ADB pairing can change the active TLS connect advertisement. Browse again
+    // after pairing instead of depending on a result from the previous scan.
+    private fun startConnectDiscovery(retry: Boolean = false) {
+        if (!active || !paired || connecting) return
+        connectScanTimeout?.cancel()
+        discovery?.stop()
+        connectEndpoint = null
+        update(R.string.wifiAdbConnecting)
+        discovery = LocalAdbDiscovery(this, ::onEndpointChanged, setOf(AdbServiceKind.CONNECT)) {
+            if (active) finish(R.string.wifiAdbConnectNotFound)
+        }
+        discovery?.start()
+        if (!active) return
+        connectScanTimeout = scope.launch {
+            delay(15_000L)
+            if (active && paired && !connecting && connectEndpoint == null) {
+                if (retry) finish(R.string.wifiAdbConnectNotFound)
+                else startConnectDiscovery(retry = true)
+            }
         }
     }
 
     private fun connect() {
         val endpoint = connectEndpoint ?: return
-        if (!active || !paired || connecting) return
+        if (!active || !paired || connecting || attempt >= 2) return
+        connectScanTimeout?.cancel()
         connecting = true
         attempt++
         update(R.string.wifiAdbGranting)
@@ -136,18 +165,21 @@ class WirelessAdbService : Service() {
                 } == true
             } catch (e: CancellationException) {
                 throw e
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                Log.w("RegionsWiFiAdb", "Connection or grant failed: " + e.javaClass.simpleName)
                 false
             }
             if (!active) return@launch
-            connecting = false
             if (granted || WirelessAdbTransport.hasPermission(this@WirelessAdbService)) {
+                connecting = false
                 finish(R.string.wifiAdbSuccess)
             } else if (attempt < 2) {
                 update(R.string.wifiAdbConnecting)
                 delay(1500)
-                if (active) connect()
+                connecting = false
+                if (active) startConnectDiscovery()
             } else {
+                connecting = false
                 finish(R.string.wifiAdbFailure)
             }
         }
@@ -209,11 +241,12 @@ class WirelessAdbService : Service() {
         discovery?.stop()
         discovery = null
         scope.cancel()
-        if (message == null) {
-            stopForeground(true)
-        } else {
-            stopForeground(false)
-            NotificationManagerCompat.from(this).notify(NOTIFICATION_ID, notification(message, true))
+        stopForeground(true)
+        if (message != null) {
+            // The result is not owned by the foreground-service notification.
+            NotificationManagerCompat.from(this).notify(
+                RESULT_NOTIFICATION_ID, notification(message, done = true, alert = true)
+            )
         }
         stopSelf()
     }
@@ -231,6 +264,7 @@ class WirelessAdbService : Service() {
     companion object {
         private const val CHANNEL_ID = "regions_wifi_adb"
         private const val NOTIFICATION_ID = 8041
+        private const val RESULT_NOTIFICATION_ID = 8042
         private const val ACTION_BEGIN = "io.github.bexonpak.regions.wifi.BEGIN"
         private const val ACTION_PAIR = "io.github.bexonpak.regions.wifi.PAIR"
         private const val ACTION_CANCEL = "io.github.bexonpak.regions.wifi.CANCEL"

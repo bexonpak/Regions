@@ -6,6 +6,7 @@ import android.net.nsd.NsdServiceInfo
 import android.net.wifi.WifiManager
 import android.os.Handler
 import android.os.Looper
+import android.util.Log
 import java.net.InetAddress
 import java.net.NetworkInterface
 import java.util.ArrayDeque
@@ -15,6 +16,7 @@ import java.util.Collections
 internal class LocalAdbDiscovery(
     context: Context,
     private val onChanged: (AdbServiceKind, LocalAdbEndpoint?) -> Unit,
+    private val kinds: Set<AdbServiceKind>,
     private val onFailure: () -> Unit
 ) {
     private val manager = context.getSystemService(Context.NSD_SERVICE) as NsdManager
@@ -34,7 +36,7 @@ internal class LocalAdbDiscovery(
         running = true
         try {
             lock.acquire()
-            for (kind in AdbServiceKind.values()) {
+            for (kind in kinds) {
                 val listener = listener(kind)
                 listeners += listener
                 manager.discoverServices(kind.type, NsdManager.PROTOCOL_DNS_SD, listener)
@@ -58,7 +60,10 @@ internal class LocalAdbDiscovery(
 
     private fun listener(kind: AdbServiceKind) = object : NsdManager.DiscoveryListener {
         override fun onDiscoveryStarted(serviceType: String) {
-            main.post { if (!running) runCatching { manager.stopServiceDiscovery(this) } }
+            main.post {
+                if (!running) runCatching { manager.stopServiceDiscovery(this) }
+                else Log.d("RegionsWiFiAdb", "Started discovery for " + kind.name)
+            }
         }
         override fun onDiscoveryStopped(serviceType: String) = Unit
         override fun onStartDiscoveryFailed(serviceType: String, errorCode: Int) {
@@ -100,6 +105,7 @@ internal class LocalAdbDiscovery(
                 override fun onResolveFailed(serviceInfo: NsdServiceInfo, errorCode: Int) {
                     main.post {
                         resolving = false
+                        if (running) Log.w("RegionsWiFiAdb", "NSD resolve failed for " + next.kind.name + ": " + errorCode)
                         if (running && next.attempt < 3 && (next.kind to next.info.serviceName) in found) {
                             main.postDelayed({
                                 if (running && (next.kind to next.info.serviceName) in found) {
@@ -120,7 +126,9 @@ internal class LocalAdbDiscovery(
                                 next.kind, serviceInfo.serviceName, serviceInfo.serviceType,
                                 serviceInfo.port, serviceInfo.host, localAddresses()
                             )
+                            if (endpoint == null) Log.w("RegionsWiFiAdb", "Rejected NSD endpoint for " + next.kind.name)
                             if (endpoint != null && endpoints[next.kind] != endpoint) {
+                                Log.d("RegionsWiFiAdb", "Verified local NSD endpoint for " + next.kind.name)
                                 endpoints[next.kind] = endpoint
                                 onChanged(next.kind, endpoint)
                             }

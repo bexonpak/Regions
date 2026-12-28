@@ -49,7 +49,8 @@
     <string name="wifiAdbInvalidCode">Enter exactly six digits and try again.</string>
     <string name="wifiAdbPairing">Pairing with this device…</string>
     <string name="wifiAdbPairFailed">Pairing failed. Keep the pairing dialog open and try a new code.</string>
-    <string name="wifiAdbConnecting">Paired. Connecting to this device…</string>
+    <string name="wifiAdbConnecting">Paired. Looking for this device’s connection service…</string>
+    <string name="wifiAdbConnectNotFound">Paired, but the device’s wireless ADB connection service could not be found. Check Wireless debugging and try again.</string>
     <string name="wifiAdbGranting">Granting language configuration permission…</string>
     <string name="wifiAdbSuccess">Permission granted. You can turn off Wireless debugging.</string>
     <string name="wifiAdbFailure">Could not grant permission with Wi-Fi ADB. Check Wireless debugging and try again.</string>
