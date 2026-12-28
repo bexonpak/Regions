@@ -56,26 +56,37 @@ try:
     launch("after-src"); instructions(); wait("^Wi-Fi ADB$"); shot("after-permission-dialog")
     assert not permission()
     stage="wireless-settings"
-    tap(wait("^Wi-Fi ADB$"))
-    # Some Android versions open developer options rather than the wireless debug screen.
+    button=wait(r":id/wifiAdbButton$",fields=("resource-id",))
+    assert button.get("clickable")=="true" and button.get("enabled")=="true"
+    tap(button)
+    # The actual app action must open Settings. Never launch the screen separately to mask a product failure.
     wait("Developer options|Wireless debugging",timeout=30)
-    try:
-        tap(wait("^Wireless debugging$",timeout=6))
-    except RuntimeError:
-        for _ in range(8):
-            adb("shell","input","swipe","540","1500","540","450","350")
+    def wireless_page():
+        return any(re.search(r"^Use wireless debugging$|^Pair device with pairing code$",n.get("text",""),re.I)
+                   for n in dump().iter("node"))
+    if not wireless_page():
+        for _ in range(9):
             try:
-                tap(wait("^Wireless debugging$",timeout=3));break
+                tap(wait("^Wireless debugging$",timeout=5))
+                if wireless_page(): break
             except RuntimeError: pass
+            adb("shell","input","swipe","540","1500","540","450","350")
         else: raise RuntimeError("Wireless debugging unavailable inside Developer options")
     stage="enable-wireless-debugging"
-    # On the wireless debugging page the first switch or title row enables the service.
-    try: wait("Pair device with pairing code",timeout=5)
-    except RuntimeError:
-        tap(wait("^Use wireless debugging$|^Wireless debugging$",timeout=8))
-    # Wi-Fi trust confirmation if shown.
-    try:
-        allow=wait("^Allow$",timeout=6); tap(allow)
+    def enabled_pair_node():
+        for n in dump().iter("node"):
+            if re.fullmatch("Pair device with pairing code",n.get("text",""),re.I) and n.get("enabled")=="true":
+                # Settings may put the disabled/clickable flag on the parent row.
+                return n
+        return None
+    # Determine the actual user-facing switch state, not only whether the pairing label exists.
+    tree=dump()
+    switches=[n for n in tree.iter("node") if n.get("checkable")=="true" and n.get("class","").endswith("Switch")]
+    if switches and switches[0].get("checked")!="true":
+        tap(switches[0])
+    elif not enabled_pair_node():
+        tap(wait("^Use wireless debugging$",timeout=8))
+    try: tap(wait("^Allow$",timeout=6))
     except RuntimeError: pass
     stage="open-pairing-dialog"
     tap(wait("^Pair device with pairing code$",timeout=30))
@@ -129,6 +140,9 @@ except Exception as exc:
     save(failed=True,stage=stage,error=str(exc))
     # Do not capture a visible pairing code on a failed pairing-stage test.
     if stage not in ("get-pairing-code","open-pairing-dialog","notification-pairing"):
-        try: shot("failure")
+        try:
+            shot("failure")
+            (A/"failure-ui.xml").write_text(ET.tostring(dump(),encoding="unicode"))
         except Exception: pass
     raise
+
