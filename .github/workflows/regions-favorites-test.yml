@@ -18,7 +18,7 @@ jobs:
     timeout-minutes: 40
     env:
       BEFORE_SHA: 12e4b335acd0a10d8f5bfc20934fafbe31f1912f
-      AFTER_SHA: 99a55377249247223ee7f9b662c95fb3886a7b14
+      AFTER_SHA: ba0e656a2a251859f66ea381ec6a4f340ef8e8e3
       ANDROID_AVD: regions-favorites-ci
       ANDROID_SERIAL: emulator-5554
     steps:
@@ -105,4 +105,5 @@ jobs:
           path: artifacts/
           retention-days: 7
           if-no-files-found: error
+
 
