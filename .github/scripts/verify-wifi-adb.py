@@ -151,7 +151,7 @@ try:
         for key, args, pattern in [
             ("nsd", ("shell","dumpsys","servicediscovery"), r"adb-tls|discover|resolv|register|client"),
             ("adb", ("shell","logcat","-d","-s","NsdService:V","AdbDebuggingManager:V","AdbPairingThread:V","mdnsd:V","RegionsWiFiAdb:V"),r"adb-tls|discover|resolv|register|pairing|mdns|RegionsWiFiAdb"),
-            ("notification", ("shell","dumpsys","notification"),r"io.github.bexonpak.regions|Regions Wi-Fi ADB|Enter pairing code|Enable Wireless debugging|pairing code"),
+            ("notification", ("shell","dumpsys","notification"),r"io.github.bexonpak.regions|Regions Wi-Fi ADB|Enter code|Enter pairing code|Enable Wireless debugging|pairing code"),
         ]:
             try:
                 raw=adb(*args,timeout=12)
@@ -165,7 +165,7 @@ try:
         except Exception: pass
         (A/"pairing-diagnostics.json").write_text(json.dumps(diagnostics,indent=2))
     try:
-        reply=wait("^Enter pairing code$",timeout=15)
+        reply=wait("^Enter code$|^Enter pairing code$",timeout=15)
     except RuntimeError:
         # Expand a collapsed app notification using the UI control only.
         try:
@@ -175,7 +175,7 @@ try:
             adb("shell","input","swipe",str(x),str(y),str(x),str(min(y+400,1720)),"400")
         except RuntimeError: pass
         try:
-            reply=wait("^Enter pairing code$",timeout=20)
+            reply=wait("^Enter code$|^Enter pairing code$",timeout=20)
         except RuntimeError:
             pairing_diagnostics()
             raise
