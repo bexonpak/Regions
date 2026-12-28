@@ -26,6 +26,16 @@ approve the Shizuku authorization request. Regions grants only its own
 fails, use the original manual ADB instructions. The manual path remains
 available on Android 5.0–6.0 (API 21–23).
 
+On Android 11 (API 30) or later, you can also choose **Wi-Fi ADB** in the
+permission instructions. Enable Wireless debugging in Developer options and
+select **Pair device with pairing code**. Keep the system dialog open, pull
+down the notification shade, and reply to the Regions notification with
+the six-digit code. Regions connects only to this phone, grants only its own
+language configuration permission, and disconnects. You can then turn off
+Wireless debugging and remove the Regions entry from Paired devices.
+Notifications must be enabled for Regions. USB ADB and Shizuku remain available.
+
+
 Look here [https://note.bexonbai.com/android-custom-ui-lacks-language-in-settings-1762da](https://note.bexonbai.com/android-custom-ui-lacks-language-in-settings-1762da)
 
 License

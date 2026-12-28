@@ -26,6 +26,7 @@ import io.github.bexonpak.regions.helper.collectOnLifecycle
 import io.github.bexonpak.regions.lib.Regions
 import io.github.bexonpak.regions.shizuku.GrantResult
 import io.github.bexonpak.regions.shizuku.ShizukuGrantState
+import io.github.bexonpak.regions.wirelessadb.WirelessAdbService
 import java.util.Locale
 
 class MainActivity : AppCompatActivity() {
@@ -39,7 +40,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var viewPager: ViewPager2
 
     private val permissionDialogDelegate = lazy {
-        PermissionRequiredDialog(this@MainActivity, ::grantWithShizuku)
+        PermissionRequiredDialog(this@MainActivity, ::grantWithShizuku, ::grantWithWifiAdb)
     }
     private val permissionRequiredDialog by permissionDialogDelegate
 
@@ -109,6 +110,10 @@ class MainActivity : AppCompatActivity() {
             permissionRequiredDialog.dismiss()
         }
         super.onDestroy()
+    }
+
+    private fun grantWithWifiAdb() {
+        if (Build.VERSION.SDK_INT >= 30) WirelessAdbService.begin(this)
     }
 
     private fun grantWithShizuku() {
