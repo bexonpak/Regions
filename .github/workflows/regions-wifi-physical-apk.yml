@@ -1,0 +1,71 @@
+name: Regions isolated physical test APK
+
+on:
+  push:
+    branches:
+      - test/regions-wifi-adb-15-physical
+
+permissions:
+  contents: read
+
+jobs:
+  physical-test-apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      FEATURE_SHA: 35d9e2d92e40c261a99297a1f9ca4b3510d6361c
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ env.FEATURE_SHA }}
+          path: physical-src
+          persist-credentials: false
+      - uses: actions/setup-java@c5195efecf7bdfc987ee8bae7a71cb8b11521c00
+        with:
+          distribution: temurin
+          java-version: '11'
+      - name: Prepare isolated test variant and build
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C physical-src rev-parse HEAD)" = "$FEATURE_SHA"
+          JAVA_HOME="${JAVA_HOME_17_X64:-$JAVA_HOME}" "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-30" "platforms;android-31" "build-tools;30.0.2"
+          python - <<'PY'
+          from pathlib import Path
+          p = Path("physical-src/app")
+          gradle = p/"build.gradle.kts"
+          text = gradle.read_text()
+          old = 'applicationId = "io.github.bexonpak.regions"'
+          assert text.count(old) == 1
+          gradle.write_text(text.replace(old, 'applicationId = "io.github.bexonpak.regions.wifitest"'))
+          transport = p/"src/main/java/io/github/bexonpak/regions/wirelessadb/WirelessAdbTransport.kt"
+          text = transport.read_text()
+          old = "pm grant io.github.bexonpak.regions android.permission.CHANGE_CONFIGURATION"
+          assert text.count(old) == 1
+          transport.write_text(text.replace(old,"pm grant io.github.bexonpak.regions.wifitest android.permission.CHANGE_CONFIGURATION"))
+          manifest = p/"src/main/AndroidManifest.xml"
+          text = manifest.read_text()
+          assert text.count('android:label="@string/app_name"') == 1
+          manifest.write_text(text.replace('android:label="@string/app_name"','android:label="Regions Wi-Fi Test"'))
+          for f in (p/"src/main/res").glob("values*/strings.xml"):
+              text = f.read_text()
+              f.write_text(text.replace(old,"pm grant io.github.bexonpak.regions.wifitest android.permission.CHANGE_CONFIGURATION"))
+          PY
+          (cd physical-src && chmod +x gradlew && ./gradlew :app:assembleDebug :app:testDebugUnitTest --no-daemon --console=plain)
+          mkdir -p physical-artifact
+          cp physical-src/app/build/outputs/apk/debug/app-debug.apk physical-artifact/Regions-WiFi-Test.apk
+          "$ANDROID_HOME/build-tools/30.0.2/aapt" dump badging physical-artifact/Regions-WiFi-Test.apk > physical-artifact/package.txt
+          grep -F "package: name='io.github.bexonpak.regions.wifitest'" physical-artifact/package.txt
+          grep -F "application-label:'Regions Wi-Fi Test'" physical-artifact/package.txt
+          "$ANDROID_HOME/build-tools/30.0.2/apksigner" verify --print-certs physical-artifact/Regions-WiFi-Test.apk > physical-artifact/signature.txt
+          (cd physical-artifact && sha256sum Regions-WiFi-Test.apk > SHA256SUMS)
+          printf '%s\n' "$FEATURE_SHA" > physical-artifact/source-commit.txt
+      - name: Preserve isolated debug APK
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: regions-wifi-physical-test
+          path: physical-artifact/
+          retention-days: 7
+          if-no-files-found: error
+
+
