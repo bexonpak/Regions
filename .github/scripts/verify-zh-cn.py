@@ -92,7 +92,16 @@ try:
     # Toolbar and search use the localized resource.
     tap(node_id("search"))
     wait(lambda ns:next((n for n in ns if "输入语言或地区名称…" in (n.get("text","")+n.get("hint","")+n.get("content-desc",""))),None),"localized search hint")
+    # Under zh-CN, Gboard may keep ASCII keystrokes in its pinyin preedit.
+    # Verify committed query text, not merely a keyboard candidate.
     adb("shell","input","text","zh")
+    try:
+        wait(lambda ns:next((n for n in ns if n.get("resource-id","").endswith(":id/search_src_text") and n.get("text")=="zh"),None),"committed search query",5)
+    except RuntimeError:
+        # The preceding run's screenshot shows the literal zh suggestion above the keyboard.
+        # Tap that suggestion on this fixed 1080x1920 emulator rather than committing a Chinese candidate.
+        adb("shell","input","tap","45","1111")
+        wait(lambda ns:next((n for n in ns if n.get("resource-id","").endswith(":id/search_src_text") and n.get("text")=="zh"),None),"committed literal pinyin",8)
     wait(lambda ns:next((n for n in ns if n.get("resource-id","").endswith(":id/code") and n.get("text","").startswith("zh")),None),"Chinese locale results")
     adb("shell","input","keyevent","4")
     shot("after-search")
@@ -122,4 +131,5 @@ except Exception as exc:
         shot("failure");(A/"failure-ui.xml").write_text(ET.tostring(dump(),encoding="unicode"))
     except Exception:pass
     raise
+
 
