@@ -18,7 +18,7 @@ jobs:
     timeout-minutes: 40
     env:
       BEFORE_SHA: 31d3af1960023e387dc8cde4a0c77ae1b057a8cd
-      AFTER_SHA: 8aae33bb7063820d1a9d5ad199948b38034117ec
+      AFTER_SHA: 714fcfc369f2b0e2921cab425ba03b78dbd4ba3d
       ANDROID_AVD: regions-wifi-adb-ci
       ANDROID_SERIAL: emulator-5554
     steps:
@@ -94,7 +94,7 @@ jobs:
           mkdir -p artifacts
           timeout 10 adb devices -l > artifacts/devices.txt || true
           if timeout 8 adb get-state 2>/dev/null | grep -qx device; then
-            timeout 15 adb logcat -d -t 4000 | grep -E 'AndroidRuntime|Regions|WirelessAdb|PairingConnectionCtx|AdbConnection' | sed -E 's/\b[0-9]{6}\b/[redacted]/g' > artifacts/logcat.txt || true
+            timeout 15 adb logcat -d -t 12000 | grep -E 'AndroidRuntime|Regions|WirelessAdb|PairingConnectionCtx|AdbConnection|ActivityTaskManager|ActivityManager' | sed -E 's/\b[0-9]{6}\b/[redacted]/g' > artifacts/logcat.txt || true
           fi
       - name: Preserve real screenshots and test evidence
         if: always()
@@ -104,4 +104,5 @@ jobs:
           path: artifacts/
           retention-days: 7
           if-no-files-found: error
+
 

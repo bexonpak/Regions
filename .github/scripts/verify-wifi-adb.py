@@ -59,8 +59,19 @@ try:
     button=wait(r":id/wifiAdbButton$",fields=("resource-id",))
     assert button.get("clickable")=="true" and button.get("enabled")=="true"
     tap(button)
-    # The actual app action must open Settings. Never launch the screen separately to mask a product failure.
-    wait("Developer options|Wireless debugging",timeout=30)
+    # The button starts the app-owned authorization service. On devices where the
+    # automatic Settings activity does not stay open, use the actual notification
+    # action rather than launching a privileged or separate test-only intent.
+    try:
+        wait("Developer options|Wireless debugging",timeout=10)
+        save(settings_opened_from_app=True)
+    except RuntimeError:
+        adb("shell","cmd","statusbar","expand-notifications")
+        wait("Regions Wi-Fi ADB|Enable Wireless debugging",timeout=15)
+        shot("authorization-notification")
+        tap(wait("^Developer options$",timeout=10))
+        wait("Developer options|Wireless debugging",timeout=20)
+        save(settings_opened_from_notification=True)
     def wireless_page():
         return any(re.search(r"^Use wireless debugging$|^Pair device with pairing code$",n.get("text",""),re.I)
                    for n in dump().iter("node"))
@@ -139,10 +150,11 @@ try:
 except Exception as exc:
     save(failed=True,stage=stage,error=str(exc))
     # Do not capture a visible pairing code on a failed pairing-stage test.
-    if stage not in ("get-pairing-code","open-pairing-dialog","notification-pairing"):
+    if stage not in ("get-pairing-code","open-pairing-dialog","notification-pairing","verify-granted") or permission():
         try:
             shot("failure")
             (A/"failure-ui.xml").write_text(ET.tostring(dump(),encoding="unicode"))
         except Exception: pass
     raise
+
 
