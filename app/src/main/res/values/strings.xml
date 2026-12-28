@@ -38,4 +38,26 @@
     <string name="updateCheckNoReleaseDescription">No published Regions release is available yet.</string>
     <string name="updateNoBrowser">No browser is available to open the release page.</string>
     <string name="shizuku_library_name">Shizuku API</string>
+    <string name="grantWithWifiAdb">Wi-Fi ADB</string>
+    <string name="wifiAdbInstructions">On Android 11 or later, tap Wi-Fi ADB, enable Wireless debugging in Developer options, then select Pair device with pairing code. Keep that dialog open and enter the six-digit code in the Regions notification.</string>
+    <string name="wifiAdbChannel">Wireless debugging</string>
+    <string name="wifiAdbTitle">Regions Wi-Fi ADB</string>
+    <string name="wifiAdbSearching">Enable Wireless debugging and select Pair device with pairing code.</string>
+    <string name="wifiAdbPairingReady">Enter the six-digit code from the open Wireless debugging dialog.</string>
+    <string name="wifiAdbEnterCode">Enter pairing code</string>
+    <string name="wifiAdbCodeHint">6-digit pairing code</string>
+    <string name="wifiAdbInvalidCode">Enter exactly six digits and try again.</string>
+    <string name="wifiAdbPairing">Pairing with this device…</string>
+    <string name="wifiAdbPairFailed">Pairing failed. Keep the pairing dialog open and try a new code.</string>
+    <string name="wifiAdbConnecting">Paired. Connecting to this device…</string>
+    <string name="wifiAdbGranting">Granting language configuration permission…</string>
+    <string name="wifiAdbSuccess">Permission granted. You can turn off Wireless debugging.</string>
+    <string name="wifiAdbFailure">Could not grant permission with Wi-Fi ADB. Check Wireless debugging and try again.</string>
+    <string name="wifiAdbExpired">Wi-Fi ADB timed out. Start again from Regions.</string>
+    <string name="wifiAdbNotificationsDisabled">Allow Regions notifications to enter the pairing code, then try again.</string>
+    <string name="wifiAdbSettingsUnavailable">Open Developer options manually to enable Wireless debugging.</string>
+    <string name="wifiAdbOpenSettings">Developer options</string>
+    <string name="wifiAdbCancel">Cancel</string>
+    <string name="wifiAdbLicenseTitle">Wireless debugging libraries</string>
+    <string name="wifiAdbLicense">LibADB Android (GPL-3.0-or-later or Apache-2.0), SPAKE2-Java (LGPL-3.0), Conscrypt (Apache-2.0) and Bouncy Castle (MIT-style). See third-party license notices and source links in the project repository.</string>
 </resources>

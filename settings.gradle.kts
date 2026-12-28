@@ -3,6 +3,11 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
+        maven {
+            url = uri("https://jitpack.io")
+            metadataSources { mavenPom(); ignoreGradleMetadataRedirection() }
+            content { includeGroupByRegex("com\\.github\\.MuntashirAkon(\\..*)?") }
+        }
     }
 }
 rootProject.name = "regions"

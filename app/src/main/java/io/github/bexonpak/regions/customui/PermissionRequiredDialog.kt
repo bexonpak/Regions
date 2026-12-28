@@ -10,7 +10,11 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import io.github.bexonpak.regions.R
 import io.github.bexonpak.regions.databinding.DialogPermissionRequiredBinding
 
-class PermissionRequiredDialog(context: Context, onGrantWithShizuku: () -> Unit) {
+class PermissionRequiredDialog(
+    context: Context,
+    onGrantWithShizuku: () -> Unit,
+    onGrantWithWifiAdb: () -> Unit
+) {
 
     private val dialog: AlertDialog
 
@@ -24,6 +28,9 @@ class PermissionRequiredDialog(context: Context, onGrantWithShizuku: () -> Unit)
         if (Build.VERSION.SDK_INT >= 24) {
             binding.permissionRequiredDescription.append("\n\n" + context.getString(R.string.shizukuInstructions))
         }
+        if (Build.VERSION.SDK_INT >= 30) {
+            binding.permissionRequiredDescription.append("\n\n" + context.getString(R.string.wifiAdbInstructions))
+        }
         binding.permissionRequiredDescription.setTextIsSelectable(true)
         binding.permissionRequiredDescription.movementMethod = LinkMovementMethod.getInstance()
         val builder = MaterialAlertDialogBuilder(context, R.style.ThemeOverlay_MaterialComponents_Dialog_Alert)
@@ -32,10 +39,17 @@ class PermissionRequiredDialog(context: Context, onGrantWithShizuku: () -> Unit)
         if (Build.VERSION.SDK_INT >= 24) {
             builder.setPositiveButton(R.string.grantWithShizuku, null)
         }
+        if (Build.VERSION.SDK_INT >= 30) {
+            builder.setNeutralButton(R.string.grantWithWifiAdb, null)
+        }
         dialog = builder.create()
         dialog.setOnShowListener {
             dialog.getButton(DialogInterface.BUTTON_POSITIVE)?.setOnClickListener {
                 onGrantWithShizuku()
+            }
+            dialog.getButton(DialogInterface.BUTTON_NEUTRAL)?.setOnClickListener {
+                dialog.dismiss()
+                onGrantWithWifiAdb()
             }
         }
         dialog.setTitle(R.string.permissionRequired)
@@ -48,6 +62,7 @@ class PermissionRequiredDialog(context: Context, onGrantWithShizuku: () -> Unit)
 
     fun setGrantInProgress(inProgress: Boolean) {
         dialog.getButton(DialogInterface.BUTTON_POSITIVE)?.isEnabled = !inProgress
+        dialog.getButton(DialogInterface.BUTTON_NEUTRAL)?.isEnabled = !inProgress
     }
 
     fun dismiss() {
