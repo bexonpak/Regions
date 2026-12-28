@@ -18,6 +18,16 @@ class LocalAdbEndpointTest {
         assertNull(LocalAdbEndpoint.resolve(c, "adb-other", c.type, 54321, other, locals))
     }
 
+    @Test fun acceptsLegacyResolvedServiceTypesWithoutWeakeningHostValidation() {
+        val p = AdbServiceKind.PAIRING
+        val c = AdbServiceKind.CONNECT
+        assertEquals(45678, LocalAdbEndpoint.resolve(p, "adb-phone", "._adb-tls-pairing._tcp", 45678, own, locals)?.port)
+        assertEquals(54321, LocalAdbEndpoint.resolve(c, "adb-phone", "._adb-tls-connect._tcp", 54321, own, locals)?.port)
+        assertNull(LocalAdbEndpoint.resolve(p, "adb-other", "._adb-tls-pairing._tcp", 45678, other, locals))
+        assertNull(LocalAdbEndpoint.resolve(c, "adb-phone", "._adb-tls-pairing._tcp", 54321, own, locals))
+        assertNull(LocalAdbEndpoint.resolve(p, "adb-phone", ".._adb-tls-pairing._tcp", 45678, own, locals))
+    }
+
     @Test fun rejectsWrongServiceAndInvalidPorts() {
         val p = AdbServiceKind.PAIRING
         assertNull(LocalAdbEndpoint.resolve(p, "adb-phone", "_adb._tcp", 5555, own, locals))
@@ -33,3 +43,4 @@ class LocalAdbEndpointTest {
         }
     }
 }
+

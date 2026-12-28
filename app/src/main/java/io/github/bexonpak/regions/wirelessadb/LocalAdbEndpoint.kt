@@ -7,7 +7,8 @@ internal enum class AdbServiceKind(val type: String) {
     CONNECT("_adb-tls-connect._tcp");
 
     fun matches(advertised: String): Boolean =
-        advertised.trimEnd('.').removeSuffix(".local") == type
+        // Android 12 NSD resolution prepends a dot to the service type.
+        advertised.trimEnd('.').removeSuffix(".local").removePrefix(".") == type
 }
 
 /** Accept only advertisements of this phone. Always use loopback for subsequent connections. */
@@ -31,3 +32,4 @@ internal data class LocalAdbEndpoint(
         fun validCode(code: String): Boolean = code.length == 6 && code.all { it in '0'..'9' }
     }
 }
+
